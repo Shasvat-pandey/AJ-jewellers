@@ -15,7 +15,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const sharp = require('sharp');
 
-const PRODUCTS_DIR = path.join(__dirname, '..', 'uploads', 'products');
+const BASE_UPLOADS_DIR = process.env.UPLOADS_DIR || path.join(__dirname, '..', 'uploads');
+const PRODUCTS_DIR = path.join(BASE_UPLOADS_DIR, 'products');
 
 function ensureDir(dir) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

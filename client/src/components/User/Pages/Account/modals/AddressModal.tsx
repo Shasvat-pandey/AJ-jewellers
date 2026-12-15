@@ -21,7 +21,7 @@ interface AddressModalProps {
   isOpen: boolean;
   editingAddress?: AddressItem | null;
   onClose: () => void;
-  onSuccess: (updatedAddresses: AddressItem[]) => void;
+  onSuccess: (updatedAddresses: AddressItem[], fullUserData?: any) => void;
 }
 
 export const AddressModal: React.FC<AddressModalProps> = ({
@@ -116,7 +116,7 @@ export const AddressModal: React.FC<AddressModalProps> = ({
       const data = await res.json();
       if (data.success) {
         showToast("Delivery address saved successfully", "success");
-        onSuccess(updatedAddresses);
+        onSuccess(updatedAddresses, data.data);
         onClose();
       } else {
         showToast(data.message || "Failed to save address", "error");

@@ -69,30 +69,271 @@ body {
   animation: product-img-shimmer 1.4s ease-in-out infinite;
 }
 
-/* ---- Hero Luxury Slideshow Animations ---- */
+/* ---- Hero Luxury Circular Carousel Animations ---- */
 @keyframes heroSlideInFromRight {
   0% {
     transform: translate3d(100%, 0, 0);
+    filter: brightness(0.92);
   }
   100% {
     transform: translate3d(0%, 0, 0);
+    filter: brightness(1);
   }
 }
 
 @keyframes heroSlideOutToLeft {
   0% {
-    transform: translate3d(0%, 0, 0);
+    transform: translate3d(0%, 0, 0) scale(1);
+    opacity: 1;
+    filter: brightness(1);
   }
   100% {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(-35%, 0, 0) scale(0.95);
+    opacity: 0.25;
+    filter: brightness(0.5);
   }
 }
 
-@keyframes heroProgressFill {
+@keyframes heroContentFadeUp {
   0% {
-    width: 0%;
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
   }
   100% {
-    width: 100%;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
-}
+}
+
+@keyframes heroCircleTimer {
+  0% {
+    stroke-dashoffset: 56.5;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-hero-fade-up {
+  animation: heroContentFadeUp 1s cubic-bezier(0, 0.55, 0.45, 1) both;
+}
+
+/* ==========================================================================
+   LUXURY LIQUID WAVE HOVER EFFECT (Uiverse.io inspired for AJ Jewellers)
+   ========================================================================== */
+
+/* 1. Exact Uiverse.io .button2 Class */
+.button2 {
+  display: inline-block;
+  transition: all 0.2s ease-in;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  color: #090909;
+  padding: 0.7em 1.7em;
+  cursor: pointer;
+  font-size: 18px;
+  border-radius: 0.5em;
+  background: #e8e8e8;
+  border: 1px solid #e8e8e8;
+  box-shadow: 6px 6px 12px #c5c5c5, -6px -6px 12px #ffffff;
+  isolation: isolate;
+}
+
+.button2:active {
+  color: #666;
+  box-shadow: inset 4px 4px 12px #c5c5c5, inset -4px -4px 12px #ffffff;
+}
+
+.button2::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) scaleY(1) scaleX(1.25);
+  top: 100%;
+  width: 140%;
+  height: 180%;
+  background-color: rgba(0, 0, 0, 0.05);
+  border-radius: 50%;
+  display: block;
+  transition: all 0.5s 0.1s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.button2::after {
+  content: "";
+  position: absolute;
+  left: 55%;
+  transform: translateX(-50%) scaleY(1) scaleX(1.45);
+  top: 180%;
+  width: 160%;
+  height: 190%;
+  background-color: #009087;
+  border-radius: 50%;
+  display: block;
+  transition: all 0.5s 0.1s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.button2:hover {
+  color: #ffffff;
+  border: 1px solid #009087;
+}
+
+.button2:hover::before {
+  top: -35%;
+  background-color: #009087;
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.button2:hover::after {
+  top: -45%;
+  background-color: #009087;
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+/* 2. AJ Jewellers Heritage Gold Wave (Primary Luxury Button Wave) */
+.btn-wave,
+.btn-wave-gold {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  transition: color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, transform 0.2s ease !important;
+}
+
+.btn-wave::before,
+.btn-wave-gold::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 140%;
+  height: 180%;
+  background-color: rgba(201, 162, 75, 0.28);
+  border-radius: 50%;
+  display: block;
+  transform: translateX(-50%) scaleY(1) scaleX(1.25);
+  transition: all 0.55s 0.04s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-wave::after,
+.btn-wave-gold::after {
+  content: "";
+  position: absolute;
+  left: 55%;
+  top: 180%;
+  width: 160%;
+  height: 190%;
+  background-color: #C9A24B;
+  border-radius: 50%;
+  display: block;
+  transform: translateX(-50%) scaleY(1) scaleX(1.45);
+  transition: all 0.55s 0.08s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-wave:hover,
+.btn-wave-gold:hover {
+  color: #2A0A10 !important;
+  border-color: #C9A24B !important;
+  box-shadow: 0 8px 24px -4px rgba(201, 162, 75, 0.45);
+}
+
+.btn-wave:hover::before,
+.btn-wave-gold:hover::before {
+  top: -35%;
+  background-color: #D4AF37;
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.btn-wave:hover::after,
+.btn-wave-gold:hover::after {
+  top: -45%;
+  background-color: #C9A24B;
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.btn-wave:hover svg,
+.btn-wave-gold:hover svg {
+  stroke: #2A0A10 !important;
+  transition: stroke 0.35s ease, transform 0.3s ease;
+}
+
+.btn-wave:active,
+.btn-wave-gold:active {
+  transform: scale(0.985);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* 3. AJ Jewellers Royal Burgundy Wave (for Gold & Ivory Buttons) */
+.btn-wave-burgundy {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  transition: color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, transform 0.2s ease !important;
+}
+
+.btn-wave-burgundy::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 140%;
+  height: 180%;
+  background-color: rgba(74, 14, 27, 0.3);
+  border-radius: 50%;
+  display: block;
+  transform: translateX(-50%) scaleY(1) scaleX(1.25);
+  transition: all 0.55s 0.04s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-wave-burgundy::after {
+  content: "";
+  position: absolute;
+  left: 55%;
+  top: 180%;
+  width: 160%;
+  height: 190%;
+  background-color: #4A0E1B;
+  border-radius: 50%;
+  display: block;
+  transform: translateX(-50%) scaleY(1) scaleX(1.45);
+  transition: all 0.55s 0.08s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-wave-burgundy:hover {
+  color: #FDFBF4 !important;
+  border-color: #4A0E1B !important;
+  box-shadow: 0 8px 24px -4px rgba(74, 14, 27, 0.45);
+}
+
+.btn-wave-burgundy:hover::before {
+  top: -35%;
+  background-color: #3B0E17;
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.btn-wave-burgundy:hover::after {
+  top: -45%;
+  background-color: #4A0E1B;
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.btn-wave-burgundy:hover svg {
+  stroke: #FDFBF4 !important;
+  transition: stroke 0.35s ease, transform 0.3s ease;
+}
+
+.btn-wave-burgundy:active {
+  transform: scale(0.985);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.25);
+}

@@ -29,7 +29,12 @@ async function syncCollections() {
     if (!adminRecord) {
       console.log(`Creating default admin: ${adminEmail}`);
       const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash('admin123', salt);
+      const adminPassword = process.env.ADMIN_INITIAL_PASSWORD;
+      if (!adminPassword || adminPassword.length < 10) {
+        console.error('❌ ERROR: Set ADMIN_INITIAL_PASSWORD (min 10 chars) in environment.');
+        process.exit(1);
+      }
+      const hashedPassword = await bcrypt.hash(adminPassword, salt);
       adminRecord = await User.create({
         name: 'Super Admin',
         email: adminEmail,

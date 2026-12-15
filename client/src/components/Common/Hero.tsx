@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 
-import heroModel1 from "../../assets/hero-model1.jpg";
-import heroModel2 from "../../assets/hero-model2.png";
-import heroModel3 from "../../assets/hero-model3.png";
-import heroModel4 from "../../assets/hero-model4.png";
-import heroMobileModel2 from "../../assets/hero-mobile-model2.png";
-import heroMobileModel3 from "../../assets/hero-mobile-model3.png";
-import heroMobileModel4 from "../../assets/hero-mobile-model4.png";
+import heroModel1 from "../../assets/hero-model1.webp";
+import heroModel2 from "../../assets/hero-model2.webp";
+import heroModel3 from "../../assets/hero-model3.webp";
+import heroModel4 from "../../assets/hero-model4.webp";
+import heroMobileModel1 from "../../assets/hero-mobile-model1.webp";
+import heroMobileModel2 from "../../assets/hero-mobile-model2.webp";
+import heroMobileModel3 from "../../assets/hero-mobile-model3.webp";
+import heroMobileModel4 from "../../assets/hero-mobile-model4.webp";
 
 interface HeroSlide {
   id: string;
@@ -28,6 +29,7 @@ const slides: HeroSlide[] = [
   {
     id: "heritage-bridal",
     image: heroModel1,
+    mobileImage: heroMobileModel1,
     alt: "Bride wearing handcrafted AJ Jewellers gold bridal set",
     subtitle: "SINCE 1974 · HANDCRAFTED IN INDIA",
     titleLine1: "Heirlooms for a",
@@ -78,6 +80,9 @@ const slides: HeroSlide[] = [
   },
 ];
 
+const SLIDE_INTERVAL = 4500; // 4.5s automatic slide display
+const TRANSITION_DURATION = 1200; // 1.2s smooth circular continuous transition
+
 export default function Hero() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [prevSlide, setPrevSlide] = useState<number | null>(null);
@@ -112,21 +117,21 @@ export default function Hero() {
     });
   }, [totalSlides]);
 
-  // Automated 3-second continuous slideshow timer (resets cleanly on manual or auto slide change)
+  // Automated continuous slideshow timer
   useEffect(() => {
     const timer = setInterval(() => {
       nextSlide();
-    }, 4000);
+    }, SLIDE_INTERVAL);
 
     return () => clearInterval(timer);
   }, [currentSlide, nextSlide]);
 
-  // Clean up transitioning state after animation completes
+  // Clean up previous slide state after the circular animation finishes (1200ms)
   useEffect(() => {
     if (prevSlide === null) return;
     const timeout = setTimeout(() => {
       setPrevSlide(null);
-    }, 750);
+    }, TRANSITION_DURATION);
 
     return () => clearTimeout(timeout);
   }, [prevSlide, currentSlide]);
@@ -158,9 +163,9 @@ export default function Hero() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      aria-label="Hero Jewellery Carousel"
+      aria-label="AJ Jewellers Hero Carousel"
     >
-      {/* --- PRE-RENDERED SLIDES WITH RIGHT-TO-LEFT HORIZONTAL SLIDE TRANSITION --- */}
+      {/* --- PRE-RENDERED SLIDES WITH CIRCULAR SMOOTH GLIDE TRANSITION --- */}
       {slides.map((slide, idx) => {
         const isCurrent = currentSlide === idx;
         const isPrev = prevSlide === idx;
@@ -193,12 +198,15 @@ export default function Hero() {
         };
 
         if (isCurrent && prevSlide !== null) {
+          // Circular ease-out: decisive silky start with smooth deceleration into place (0s delay, 1.2s duration)
           animationStyle = {
-            animation: "heroSlideInFromRight 2s cubic-bezier(0.25, 1, 0.5, 1) 3s forwards",
+            animation: "heroSlideInFromRight 1.2s cubic-bezier(0, 0.55, 0.45, 1) forwards",
+            boxShadow: "-28px 0 60px rgba(0, 0, 0, 0.75)",
           };
         } else if (isPrev) {
+          // Outgoing slide gently turns and recedes into background depth
           animationStyle = {
-            animation: "heroSlideOutToLeft 2s cubic-bezier(0.25, 1, 0.5, 1) 3s forwards",
+            animation: "heroSlideOutToLeft 1.2s cubic-bezier(0, 0.55, 0.45, 1) forwards",
           };
         }
 
@@ -218,7 +226,7 @@ export default function Hero() {
                 src={slide.image}
                 alt={slide.alt}
                 loading={idx === 0 ? "eager" : "lazy"}
-                className="w-full h-full object-cover object-center transform transition-transform duration-[4000ms] ease-out scale-105"
+                className="w-full h-full object-cover object-center transform transition-transform duration-[5000ms] ease-out scale-100 hover:scale-105"
               />
             </picture>
 
@@ -227,7 +235,7 @@ export default function Hero() {
               className="absolute inset-0 pointer-events-none z-[1]"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(20,5,9,0.15) 0%, rgba(20,5,9,0.35) 40%, rgba(20,5,9,0.85) 85%, rgba(15,4,7,0.98) 100%)",
+                  "linear-gradient(180deg, rgba(20,5,9,0.12) 0%, rgba(20,5,9,0.32) 40%, rgba(20,5,9,0.85) 85%, rgba(15,4,7,0.98) 100%)",
               }}
             />
             <div
@@ -238,18 +246,26 @@ export default function Hero() {
               }}
             />
 
-            {/* Slide Content */}
-            <div className="relative z-10 px-6 sm:px-10 md:px-16 lg:px-24 pb-16 sm:pb-20 md:pb-24 lg:pb-28">
+            {/* Slide Content with Staggered Entrance Reveal */}
+            <div className="relative z-10 px-6 sm:px-10 md:px-16 lg:px-24 pb-20 sm:pb-24 md:pb-24 lg:pb-28">
               <div className="max-w-full md:max-w-xl lg:max-w-2xl">
                 {/* Subtitle */}
-                <div className="flex items-center gap-2.5 mb-3 sm:mb-4">
+                <div
+                  className={`flex items-center gap-2.5 mb-3 sm:mb-4 ${isCurrent ? "animate-hero-fade-up" : ""
+                    }`}
+                  style={{ animationDelay: "150ms" }}
+                >
                   <p className="font-jost text-[10px] sm:text-xs md:text-sm tracking-[0.22em] text-[#C9A24B] uppercase font-semibold">
                     {slide.subtitle}
                   </p>
                 </div>
 
                 {/* Headline with serif Cormorant styling */}
-                <h1 className="font-cormorant text-[#F3E9D8] leading-[1.0] sm:leading-[0.98] tracking-tight">
+                <h1
+                  className={`font-cormorant text-[#F3E9D8] leading-[1.0] sm:leading-[0.98] tracking-tight ${isCurrent ? "animate-hero-fade-up" : ""
+                    }`}
+                  style={{ animationDelay: "280ms" }}
+                >
                   <span className="block text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-normal drop-shadow-xs">
                     {slide.titleLine1}
                   </span>
@@ -262,18 +278,28 @@ export default function Hero() {
                 </h1>
 
                 {/* Description */}
-                <p className="font-jost text-[13px] sm:text-sm md:text-base text-[#E7C9B8]/95 mt-4 sm:mt-5 md:mt-6 mb-7 sm:mb-8 md:mb-10 leading-relaxed max-w-[36ch] sm:max-w-[42ch]">
+                <p
+                  className={`font-jost text-[13px] sm:text-sm md:text-base text-[#E7C9B8]/95 mt-4 sm:mt-5 md:mt-6 mb-7 sm:mb-8 md:mb-10 leading-relaxed max-w-[36ch] sm:max-w-[42ch] ${isCurrent ? "animate-hero-fade-up" : ""
+                    }`}
+                  style={{ animationDelay: "420ms" }}
+                >
                   {slide.description}
                 </p>
 
                 {/* CTA Link Button */}
-                <div>
+                <div
+                  className={isCurrent ? "animate-hero-fade-up" : ""}
+                  style={{ animationDelay: "560ms" }}
+                >
                   <Link
                     to={slide.buttonLink}
-                    className="inline-flex items-center gap-3 font-jost text-xs sm:text-sm tracking-[0.16em] uppercase text-[#F3E9D8] border border-[#C9A24B] px-7 py-3.5 sm:px-8 sm:py-4 md:px-9 md:py-4 w-full sm:w-auto justify-center hover:bg-[#C9A24B] hover:text-[#2A0A10] transition-all duration-300 font-semibold shadow-md cursor-pointer group"
+                    className="btn-wave-gold inline-flex items-center gap-3 font-jost text-xs sm:text-sm tracking-[0.16em] uppercase text-[#F3E9D8] border border-[#C9A24B] px-7 py-3.5 sm:px-8 sm:py-4 md:px-9 md:py-4 w-full sm:w-auto justify-center font-semibold shadow-md cursor-pointer group"
                   >
                     <span>{slide.buttonText}</span>
-                    <ArrowRight size={15} className="group-hover:translate-x-1 transition-transform duration-300" />
+                    <ArrowRight
+                      size={15}
+                      className="group-hover:translate-x-1 transition-transform duration-300"
+                    />
                   </Link>
                 </div>
               </div>

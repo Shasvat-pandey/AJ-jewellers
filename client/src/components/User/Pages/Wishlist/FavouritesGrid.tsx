@@ -39,49 +39,53 @@ function FavouriteCard({
     : (product.image ? [product.image] : []);
 
   const [activeImgIndex, setActiveImgIndex] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
+  const [isInteracting, setIsInteracting] = useState(false);
 
-  // Staggered timing per card so different cards and rows change asynchronously
+  // Transition only when user hovers or puts finger on item; otherwise remains 100% stable at index 0
   useEffect(() => {
-    if (images.length <= 1 || isHovered) return;
-
-    // Distinct interval cadences per card position (ranging from 2.4s to 3.6s)
-    const cadencePatterns = [2600, 3300, 2800, 3500, 2400, 3100, 2900, 3600];
-    const intervalMs = cadencePatterns[index % cadencePatterns.length];
-
-    // Initial stagger offset so cards in different columns/rows don't start together
-    const staggerOffsetMs = (index % 4) * 750;
+    if (!isInteracting || images.length <= 1) {
+      setActiveImgIndex(0);
+      return;
+    }
 
     let intervalId: any = null;
-
-    // Stagger first transition with initial delay, then loop on card's unique cadence
     const timeoutId = setTimeout(() => {
       setActiveImgIndex((prev) => (prev + 1) % images.length);
 
       intervalId = setInterval(() => {
         setActiveImgIndex((prev) => (prev + 1) % images.length);
-      }, intervalMs);
-    }, intervalMs + staggerOffsetMs);
+      }, 1800);
+    }, 700);
 
     return () => {
       clearTimeout(timeoutId);
       if (intervalId) clearInterval(intervalId);
     };
-  }, [images.length, isHovered, index]);
-
-  const currentImage = images[activeImgIndex] || images[0];
+  }, [isInteracting, images.length]);
 
   return (
     <Link
       to={`/products/${product._id}`}
       onClick={() => window.scrollTo(0, 0)}
       className="group block"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={() => setIsInteracting(true)}
+      onMouseLeave={() => {
+        setIsInteracting(false);
+        setActiveImgIndex(0);
+      }}
+      onTouchStart={() => setIsInteracting(true)}
+      onTouchEnd={() => {
+        setIsInteracting(false);
+        setActiveImgIndex(0);
+      }}
+      onTouchCancel={() => {
+        setIsInteracting(false);
+        setActiveImgIndex(0);
+      }}
     >
       <div className="relative mb-3 md:mb-4 overflow-hidden rounded-sm bg-[#4A0E1B]/5">
         {product.isNew && (
-          <span className="absolute top-2 left-2 md:top-3 md:left-3 z-10 bg-[#3F0106] text-[#F2DBB6] font-jost text-[9px] md:text-[10px] tracking-[0.12em] font-semibold px-2 py-1">
+          <span className="absolute top-2 left-2 md:top-3 md:left-3 z-20 bg-[#3F0106] text-[#F2DBB6] font-jost text-[9px] md:text-[10px] tracking-[0.12em] font-semibold px-2 py-1">
             NEW
           </span>
         )}
@@ -91,7 +95,7 @@ function FavouriteCard({
           onClick={(e) => onToggleWishlist(e, product._id)}
           aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
           aria-pressed={isWishlisted}
-          className="absolute top-2 right-2 md:top-3 md:right-3 z-10 w-7 h-7 md:w-8 md:h-8 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center transition-colors hover:bg-black/45 cursor-pointer"
+          className="absolute top-2 right-2 md:top-3 md:right-3 z-20 w-7 h-7 md:w-8 md:h-8 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center transition-colors hover:bg-black/45 cursor-pointer"
         >
           {isWishlisted ? (
             <FaHeart size={13} className="text-[#C9A24B]" />
@@ -100,26 +104,38 @@ function FavouriteCard({
           )}
         </button>
 
-        {/* Auto-sliding Image Container with Smooth Crossfade */}
-        <div key={activeImgIndex} className="animate-in fade-in duration-500">
-          <ProductImage
-            image={currentImage}
-            alt={`${product.name} — view ${activeImgIndex + 1}`}
-            ratio="square"
-            imgClassName="transition-transform duration-500 group-hover:scale-105"
-          />
+        {/* Stacked Silky Crossfade Image Layers (Zero White Flash) */}
+        <div className="relative aspect-square w-full overflow-hidden bg-[#4A0E1B]/5">
+          {images.map((img: any, idx: number) => {
+            const isActive = activeImgIndex === idx;
+            return (
+              <div
+                key={idx}
+                className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-in-out ${
+                  isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                }`}
+              >
+                <ProductImage
+                  image={img}
+                  alt={`${product.name} — view ${idx + 1}`}
+                  ratio="square"
+                  imgClassName="transition-transform duration-700 ease-out group-hover:scale-105"
+                />
+              </div>
+            );
+          })}
         </div>
 
-        {/* Subtle Slide Indicator Dots (Only if product has multiple images) */}
+        {/* Subtle Slide Indicator Dots (Only visible during hover/touch interaction) */}
         {images.length > 1 && (
-          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 z-10 bg-black/25 backdrop-blur-xs px-2 py-0.5 rounded-full pointer-events-none">
+          <div className={`absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 z-20 bg-black/30 backdrop-blur-xs px-2 py-0.5 rounded-full pointer-events-none transition-opacity duration-300 ${isInteracting ? "opacity-100" : "opacity-0"}`}>
             {images.map((_: any, idx: number) => (
               <span
                 key={idx}
                 className={`transition-all duration-300 rounded-full ${
                   activeImgIndex === idx
-                    ? "w-3 h-1 bg-[#C9A24B]"
-                    : "w-1 h-1 bg-white/60"
+                    ? "w-3 h-1 bg-[#C9A24B] shadow-[0_0_6px_rgba(201,162,75,0.7)]"
+                    : "w-1 h-1 bg-white/50"
                 }`}
               />
             ))}

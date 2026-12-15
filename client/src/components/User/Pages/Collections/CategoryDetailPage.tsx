@@ -7,6 +7,166 @@ import { getImageUrl as resolveImageUrl } from "../../../../utils/imageUrl";
 import { getWishlistItems, saveWishlistItems } from "../../../../utils/wishlist";
 import { API_URL } from "../../../../utils/api";
 
+interface CategoryItemCardProps {
+  item: any;
+  isWishlisted: boolean;
+  finalPrice: number;
+  formatINR: (amount: number) => string;
+  onToggleWishlist: (e: React.MouseEvent, id: string) => void;
+  onAddToCart: (e: React.MouseEvent, item: any, finalPrice: number) => void;
+}
+
+/**
+ * CategoryItemCard with interactive image slideshow on hover or touch.
+ * Remains completely stable at index 0 when idle/passive.
+ */
+function CategoryItemCard({
+  item,
+  isWishlisted,
+  finalPrice,
+  formatINR,
+  onToggleWishlist,
+  onAddToCart,
+}: CategoryItemCardProps) {
+  const images = Array.isArray(item.images) && item.images.length > 0
+    ? item.images
+    : (item.image ? [item.image] : []);
+
+  const [activeImgIndex, setActiveImgIndex] = useState(0);
+  const [isInteracting, setIsInteracting] = useState(false);
+
+  // Transition only when user hovers or touches item; otherwise stays 100% stable at index 0
+  useEffect(() => {
+    if (!isInteracting || images.length <= 1) {
+      setActiveImgIndex(0);
+      return;
+    }
+
+    let intervalId: any = null;
+    const timeoutId = setTimeout(() => {
+      setActiveImgIndex((prev) => (prev + 1) % images.length);
+
+      intervalId = setInterval(() => {
+        setActiveImgIndex((prev) => (prev + 1) % images.length);
+      }, 1800);
+    }, 700);
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [isInteracting, images.length]);
+
+  return (
+    <Link
+      to={`/products/${item._id}`}
+      onClick={() => window.scrollTo(0, 0)}
+      className="group cursor-pointer flex flex-col"
+      onMouseEnter={() => setIsInteracting(true)}
+      onMouseLeave={() => {
+        setIsInteracting(false);
+        setActiveImgIndex(0);
+      }}
+      onTouchStart={() => setIsInteracting(true)}
+      onTouchEnd={() => {
+        setIsInteracting(false);
+        setActiveImgIndex(0);
+      }}
+      onTouchCancel={() => {
+        setIsInteracting(false);
+        setActiveImgIndex(0);
+      }}
+    >
+      {/* Image Box — fixed square well, photo never stretched/cropped */}
+      <div className="relative mb-4 md:mb-5 overflow-hidden rounded-sm bg-[#4A0E1B]/5">
+        {/* Stacked Silky Crossfade Image Layers (Zero White Flash) */}
+        <div className="relative aspect-square w-full overflow-hidden">
+          {images.map((img: any, idx: number) => {
+            const isActive = activeImgIndex === idx;
+            return (
+              <div
+                key={idx}
+                className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-in-out ${
+                  isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                }`}
+              >
+                <ProductImage
+                  image={img}
+                  alt={`${item.name} — view ${idx + 1}`}
+                  ratio="square"
+                  imgClassName="transition-transform duration-700 ease-out group-hover:scale-105"
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Subtle Slide Indicator Dots (Only visible during hover/touch interaction) */}
+        {images.length > 1 && (
+          <div
+            className={`absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 z-20 bg-black/30 backdrop-blur-xs px-2 py-0.5 rounded-full pointer-events-none transition-opacity duration-300 ${
+              isInteracting ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            {images.map((_: any, idx: number) => (
+              <span
+                key={idx}
+                className={`transition-all duration-300 rounded-full ${
+                  activeImgIndex === idx
+                    ? "w-3 h-1 bg-[#C9A24B] shadow-[0_0_6px_rgba(201,162,75,0.7)]"
+                    : "w-1 h-1 bg-white/50"
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        {item.status === "Low Stock" && (
+          <div className="absolute top-0 left-0 bg-orange-100 text-orange-800 font-jost text-[8px] md:text-[10px] tracking-[0.2em] px-2 py-1 md:px-3 md:py-1.5 uppercase z-20">
+            Low Stock
+          </div>
+        )}
+
+        <button
+          onClick={(e) => onToggleWishlist(e, item._id)}
+          aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+          className="absolute top-2 right-2 md:top-3 md:right-3 bg-white/90 p-1.5 md:p-2 rounded-full text-[#4A0E1B] hover:text-[#C9A24B] hover:bg-white transition-colors z-20 shadow-sm"
+        >
+          <Heart
+            size={16}
+            strokeWidth={1.5}
+            fill={isWishlisted ? "currentColor" : "none"}
+            className={isWishlisted ? "text-[#4A0E1B]" : "md:w-5 md:h-5"}
+          />
+        </button>
+      </div>
+
+      {/* Details Box */}
+      <div className="flex justify-between items-start gap-2">
+        <div className="flex flex-col">
+          <h3 className="font-cormorant text-base md:text-xl text-[#4A0E1B] mb-1 leading-tight pr-2 truncate">
+            {item.name}
+          </h3>
+          <p className="font-jost text-[11px] md:text-sm text-[#7A6A5C]">
+            ₹{formatINR(finalPrice)}
+          </p>
+        </div>
+
+        {/* ADD TO BAG BUTTON */}
+        <button
+          onClick={(e) => onAddToCart(e, item, finalPrice)}
+          className="btn-wave-gold flex items-center gap-1.5 text-[#4A0E1B] transition-colors mt-0.5 md:mt-1 shrink-0 bg-[#C9A24B]/10 px-3 py-1.5 rounded-sm cursor-pointer"
+        >
+          <ShoppingBag size={14} strokeWidth={1.5} className="md:w-4 md:h-4" />
+          <span className="font-jost text-[9px] md:text-xs tracking-[0.15em] uppercase font-medium">
+            Add
+          </span>
+        </button>
+      </div>
+    </Link>
+  );
+}
+
 export default function CategoryDetailPage() {
   const { categoryId } = useParams();
   const { showToast } = useToast();
@@ -249,55 +409,15 @@ export default function CategoryDetailPage() {
             const finalPrice = calculatePrice(item);
 
             return (
-              <Link to={`/products/${item._id}`} key={item._id} onClick={() => window.scrollTo(0, 0)} className="group cursor-pointer flex flex-col">
-                
-                {/* Image Box — fixed square well, photo never stretched/cropped */}
-                <div className="relative mb-4 md:mb-5">
-                  <ProductImage
-                    image={item.images[0]}
-                    alt={item.name}
-                    ratio="square"
-                    imgClassName="transition-transform duration-700 group-hover:scale-105"
-                  />
-                  
-                  {item.status === "Low Stock" && (
-                    <div className="absolute top-0 left-0 bg-orange-100 text-orange-800 font-jost text-[8px] md:text-[10px] tracking-[0.2em] px-2 py-1 md:px-3 md:py-1.5 uppercase z-10">
-                      Low Stock
-                    </div>
-                  )}
-                  
-                  <button 
-                    onClick={(e) => toggleWishlist(e, item._id)}
-                    aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
-                    className="absolute top-2 right-2 md:top-3 md:right-3 bg-white/90 p-1.5 md:p-2 rounded-full text-[#4A0E1B] hover:text-[#C9A24B] hover:bg-white transition-colors z-10 shadow-sm"
-                  >
-                    <Heart size={16} strokeWidth={1.5} fill={isWishlisted ? "currentColor" : "none"} className={isWishlisted ? "text-[#4A0E1B]" : "md:w-5 md:h-5"} />
-                  </button>
-                </div>
-
-                {/* Details Box */}
-                <div className="flex justify-between items-start gap-2">
-                  <div className="flex flex-col">
-                    <h3 className="font-cormorant text-base md:text-xl text-[#4A0E1B] mb-1 leading-tight pr-2 truncate">
-                      {item.name}
-                    </h3>
-                    <p className="font-jost text-[11px] md:text-sm text-[#7A6A5C]">
-                      ₹{formatINR(finalPrice)}
-                    </p>
-                  </div>
-                  
-                  {/* ADD TO BAG BUTTON */}
-                  <button 
-                    onClick={(e) => handleAddToCart(e, item, finalPrice)}
-                    className="flex items-center gap-1.5 text-[#4A0E1B] hover:text-[#C9A24B] transition-colors mt-0.5 md:mt-1 shrink-0 bg-[#C9A24B]/10 px-3 py-1.5 rounded-sm"
-                  >
-                    <ShoppingBag size={14} strokeWidth={1.5} className="md:w-4 md:h-4" />
-                    <span className="font-jost text-[9px] md:text-xs tracking-[0.15em] uppercase font-medium">
-                      Add
-                    </span>
-                  </button>
-                </div>
-              </Link>
+              <CategoryItemCard
+                key={item._id}
+                item={item}
+                isWishlisted={isWishlisted}
+                finalPrice={finalPrice}
+                formatINR={formatINR}
+                onToggleWishlist={toggleWishlist}
+                onAddToCart={handleAddToCart}
+              />
             );
           })}
         </div>

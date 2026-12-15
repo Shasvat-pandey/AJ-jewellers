@@ -220,7 +220,7 @@ export default function GoldRatePage() {
         <Link
           to="/collections"
           onClick={() => window.scrollTo(0, 0)}
-          className="inline-block font-jost text-xs md:text-sm tracking-[0.14em] text-[#4A0E1B] border border-[#4A0E1B]/40 px-10 py-4 hover:bg-[#4A0E1B] hover:text-[#FDFBF4] transition-colors"
+          className="btn-wave-gold inline-block font-jost text-xs md:text-sm tracking-[0.14em] text-[#4A0E1B] border border-[#4A0E1B]/40 px-10 py-4 font-semibold cursor-pointer shadow-xs"
         >
           SHOP THE COLLECTIONS
         </Link>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { APIProvider, Map as GoogleMap, AdvancedMarker } from "@vis.gl/react-google-maps";
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents, ZoomControl } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -139,7 +139,7 @@ export default function GoogleDeliveryMap({
   };
 
   return (
-    <div className={`space-y-4 font-jost ${className}`}>
+    <div className={`space-y-4 font-jost relative isolate z-0 ${className}`}>
       {/* 1. CONTROLS BAR: PINPOINT EXACT DOORSTEP LOCATION */}
       <div>
         <div className="flex items-center gap-2 mb-3">
@@ -195,11 +195,11 @@ export default function GoogleDeliveryMap({
       {/* 2. MAP CONTAINER WITH FLOATING SELECTED LOCATION CARD */}
       <div
         ref={mapContainerRef}
-        className="relative rounded-xl overflow-hidden border border-gray-200 shadow-sm bg-[#FDFBF4]"
+        className="relative isolate z-0 rounded-xl overflow-hidden border border-gray-200 shadow-sm bg-[#FDFBF4]"
         style={{ height, minHeight: "360px" }}
       >
         {/* Map / Satellite Toggle Pill (Top Left) */}
-        <div className="absolute top-3.5 left-3.5 z-[500] bg-white rounded-full p-0.5 shadow-md border border-gray-200 flex items-center text-xs font-jost">
+        <div className="absolute top-3.5 left-3.5 z-20 bg-white rounded-full p-0.5 shadow-md border border-gray-200 flex items-center text-xs font-jost">
           <button
             type="button"
             onClick={() => setMapType("standard")}
@@ -225,7 +225,7 @@ export default function GoogleDeliveryMap({
         </div>
 
         {/* FLOATING SELECTED LOCATION OVERLAY (Right Side - exact match to user mockup) */}
-        <div className="absolute top-3.5 right-3.5 z-[500] bg-white/95 backdrop-blur-xs border border-gray-200 rounded-xl p-3.5 sm:p-4 shadow-xl w-[230px] sm:w-[260px] pointer-events-auto space-y-2.5 text-left">
+        <div className="absolute top-3.5 right-3.5 z-20 bg-white/95 backdrop-blur-xs border border-gray-200 rounded-xl p-3.5 sm:p-4 shadow-xl w-[230px] sm:w-[260px] pointer-events-auto space-y-2.5 text-left">
           {/* Header */}
           <div className="flex items-center gap-2">
             <MapPin size={15} className="text-[#4A0E1B] fill-[#4A0E1B] shrink-0" />
@@ -314,6 +314,7 @@ export default function GoogleDeliveryMap({
             scrollWheelZoom={!readOnly}
             dragging={!readOnly}
             style={{ height: "100%", width: "100%", zIndex: 0 }}
+            zoomControl={false}
           >
             <LeafletClickHandler
               enabled={!readOnly}
@@ -322,6 +323,7 @@ export default function GoogleDeliveryMap({
               }}
             />
             <LeafletRecenter lat={lat} lng={lng} />
+            <ZoomControl position="bottomright" />
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url={

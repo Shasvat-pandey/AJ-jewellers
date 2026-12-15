@@ -8,12 +8,14 @@ import rings from "../../../../assets/categories/rings.jpg";
 import mangalsutra from "../../../../assets/categories/mangalsutra.jpg";
 import bridalVault from "../../../../assets/categories/pendants.jpg";
 import everydayGold from "../../../../assets/categories/chains.jpg";
-import earrings from "../../../../assets/categories/mangalsutra.jpg";
-import chainsPendants from "../../../../assets/categories/mangalsutra.jpg";
-import anklets from "../../../../assets/categories/mangalsutra.jpg";
-import templeJewellery from "../../../../assets/categories/mangalsutra.jpg";
-import diamondJewellery from "../../../../assets/categories/mangalsutra.jpg";
-import mensCollection from "../../../../assets/categories/mangalsutra.jpg";
+import earrings from "../../../../assets/categories/Earings.jpg";
+import chainsPendants from "../../../../assets/categories/chainsPendants.jpg";
+import anklets from "../../../../assets/categories/anklets.jpg";
+import templeJewellery from "../../../../assets/categories/templeJewellery.jpg";
+import diamondJewellery from "../../../../assets/categories/diamondJewellery.jpg";
+import mensCollection from "../../../../assets/categories/mensCollection.jpg";
+import bracelets from "../../../../assets/categories/bracelets.jpg";
+import silver from "../../../../assets/categories/silver.jpg";
 
 const collections = [
   {
@@ -100,16 +102,43 @@ const collections = [
     pieces: 3,
     href: "/collections/mens",
   },
+  {
+    name: "Bracelets",
+    description: "Bracelets for men and women in gold and diamond.",
+    image: bracelets,
+    pieces: 3,
+    href: "/collections/bracelets",
+  },
+  {
+    name: "Silver Collections",
+    description: "Timeless elegance in pure 925 sterling silver, crafted for special moments.",
+    image: silver,
+    pieces: 3,
+    href: "/collections/silver",
+  },
 ];
 
 
 
 
 
+// Fisher-Yates shuffle algorithm: creates an unbiased randomized order
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
 export default function OurCollectionsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
-  const filteredCollections = collections.filter(collection => {
+  // Shuffled only once per page visit so different visitors see unique card arrangements
+  const [shuffledCollections] = useState(() => shuffleArray(collections));
+
+  const filteredCollections = shuffledCollections.filter((collection) => {
     if (selectedCategory === "all") return true;
     return collection.name === selectedCategory;
   });

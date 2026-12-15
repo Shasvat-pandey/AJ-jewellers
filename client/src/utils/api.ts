@@ -8,16 +8,28 @@
  */
 
 export const getApiBase = (): string => {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+
+    const envUrl = (import.meta as any)?.env?.VITE_API_BASE;
+    if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
+      const cleanEnv = envUrl.trim().replace(/\/+$/, '');
+      // If we are on a remote tunnel/domain, NEVER use an internal loopback URL
+      // because modern browsers block loopback access (PNA) and port 5000 is not exposed.
+      if (isLocal || (!cleanEnv.includes('localhost') && !cleanEnv.includes('127.0.0.1'))) {
+        return cleanEnv;
+      }
+    }
+
+    // In all browser contexts, default to relative "" so all requests route through
+    // Vite's proxy (dev/preview) or reverse proxy (/api/..., /uploads/...) on the same origin.
+    return '';
+  }
+
   const envUrl = (import.meta as any)?.env?.VITE_API_BASE;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
     return envUrl.trim().replace(/\/+$/, '');
-  }
-
-  if (typeof window !== 'undefined' && window.location?.hostname) {
-    const host = window.location.hostname;
-    if (host !== 'localhost' && host !== '127.0.0.1') {
-      return `http://${host}:5000`;
-    }
   }
 
   return 'http://localhost:5000';

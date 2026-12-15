@@ -1,18 +1,22 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../../../components/Common/context/AuthContext";
 import { API_URL } from "../../../../utils/api";
 
 export default function SignupPage() {
   const { login, signup, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string })?.from || "";
+  const isOnCheckout = from.startsWith("/checkout");
+  const targetRedirect = isOnCheckout ? (from || "/checkout") : "/account?complete=1";
 
   // Redirect if already logged in
   useEffect(() => {
     if (user) {
-      navigate("/account", { replace: true });
+      navigate(targetRedirect, { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, navigate, targetRedirect]);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -80,7 +84,7 @@ export default function SignupPage() {
         // Registration successful! Now instantly log them in using the new auth.
         const loginResult = await login(email, password);
         if (loginResult.success) {
-          navigate("/account", { replace: true });
+          navigate(targetRedirect, { replace: true });
           window.scrollTo(0, 0);
         } else {
           setError(loginResult.error || "Login failed after registration.");
@@ -120,16 +124,16 @@ export default function SignupPage() {
             </div>
             <div>
               <label className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2">PASSWORD</label>
-              <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="At least 6 characters" />
+              <input type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="At least 6 characters" />
             </div>
             <div>
               <label className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2">CONFIRM PASSWORD</label>
-              <input type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="••••••••" />
+              <input type="password" autoComplete="new-password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="••••••••" />
             </div>
 
             {error && <p className="font-jost text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{error}</p>}
 
-            <button type="submit" disabled={submitting} className="bg-[#3B0E17] text-[#F3E9D8] font-jost text-xs md:text-sm tracking-[0.16em] px-6 py-4 hover:bg-[#4A0E1B] transition-colors disabled:opacity-60 cursor-pointer">
+            <button type="submit" disabled={submitting} className="btn-wave-gold bg-[#3B0E17] text-[#F3E9D8] font-jost text-xs md:text-sm tracking-[0.16em] px-6 py-4 disabled:opacity-60 cursor-pointer font-semibold shadow-md">
               {submitting ? "SENDING VERIFICATION..." : "SEND OTP TO EMAIL"}
             </button>
           </form>
@@ -149,7 +153,7 @@ export default function SignupPage() {
             {error && <p className="font-jost text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 text-center">{error}</p>}
             {infoMessage && <p className="font-jost text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 text-center">{infoMessage}</p>}
 
-            <button type="submit" disabled={submitting} className="bg-[#C9A24B] text-white font-jost text-xs md:text-sm tracking-[0.16em] px-6 py-4 hover:bg-[#b08d40] transition-colors disabled:opacity-60 cursor-pointer mt-2">
+            <button type="submit" disabled={submitting} className="btn-wave-burgundy bg-[#C9A24B] text-white font-jost text-xs md:text-sm tracking-[0.16em] px-6 py-4 disabled:opacity-60 cursor-pointer mt-2 font-semibold shadow-md">
               {submitting ? "VERIFYING..." : "VERIFY & CREATE ACCOUNT"}
             </button>
             

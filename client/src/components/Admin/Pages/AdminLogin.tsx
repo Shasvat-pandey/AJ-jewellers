@@ -78,11 +78,13 @@ export default function AdminLogin() {
           <p className="font-jost text-xs tracking-[0.2em] text-[#7A6A5C] mt-2 uppercase">Secure Admin Portal</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form onSubmit={handleSubmit} autoComplete="off" className="flex flex-col gap-5">
           <div>
             <label className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Admin Email</label>
             <input
               type="email"
+              name="aj_admin_email"
+              autoComplete="off"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -95,6 +97,8 @@ export default function AdminLogin() {
             <label className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Passkey</label>
             <input
               type="password"
+              name="aj_admin_password"
+              autoComplete="new-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

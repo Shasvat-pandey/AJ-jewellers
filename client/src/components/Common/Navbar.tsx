@@ -153,7 +153,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50">
+      <header className="fixed top-0 left-0 right-0 z-[60]">
         <div className="bg-[#3F0106] text-[#F2DBB6] text-[10px] md:text-xs tracking-[0.10em] text-center py-1.5 md:py-2 font-jost font-semibold relative z-20">
           HALLMARKED 916 GOLD &nbsp;·&nbsp; LIFETIME EXCHANGE
         </div>
@@ -419,13 +419,13 @@ export default function Navbar() {
       {/* --- MOBILE DRAWER MENU --- */}
       {isMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-[60] lg:hidden backdrop-blur-sm"
+          className="fixed inset-0 bg-black/60 z-[70] lg:hidden backdrop-blur-sm"
           onClick={() => setIsMenuOpen(false)}
         />
       )}
 
       <div
-        className={`fixed top-0 left-0 h-full w-[80%] max-w-sm bg-[#4A0C16] z-[70] transform transition-transform duration-300 ease-in-out flex flex-col lg:hidden ${
+        className={`fixed top-0 left-0 h-full w-[80%] max-w-sm bg-[#4A0C16] z-[80] transform transition-transform duration-300 ease-in-out flex flex-col lg:hidden ${
           isMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >

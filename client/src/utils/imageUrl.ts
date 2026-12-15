@@ -26,11 +26,35 @@ export function resolveAlt(entry: ImageEntry, fallback: string): string {
   return fallback;
 }
 
+export function normalizeMediaUrl(raw: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+
+  // If the stored URL is an absolute URL pointing to /uploads/
+  // (e.g. "http://localhost:5000/uploads/...", "http://127.0.0.1:5000/uploads/...",
+  // or "https://tunnel-domain/uploads/..."):
+  // Strip the domain so it is treated as a clean relative "/uploads/..." path.
+  const uploadsMatch = trimmed.match(/\/uploads\/.+$/i);
+  if (uploadsMatch) {
+    return uploadsMatch[0];
+  }
+
+  return trimmed;
+}
+
 /** Absolute URL for any stored path; remote/assets pass through. */
 export function getImageUrl(entry: ImageEntry): string {
-  const raw = resolveOriginal(entry);
+  const raw = normalizeMediaUrl(resolveOriginal(entry));
   if (!raw) return '';
-  if (/^(https?:|data:|blob:)/.test(raw)) return raw;
+  if (/^(data:|blob:)/.test(raw)) return raw;
+  if (/^https?:\/\//.test(raw)) {
+    // If it's a loopback/localhost URL that slipped through, convert to relative uploads
+    const stripped = raw.replace(/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i, '');
+    if (stripped.startsWith('/uploads')) {
+      return `${API_BASE}${stripped}`;
+    }
+    return raw;
+  }
   if (raw.startsWith('/uploads')) return `${API_BASE}${raw}`;
   if (raw.startsWith('/')) return raw; // public asset e.g. /placeholder
   return raw;
@@ -41,9 +65,16 @@ export function getVariantUrl(
   entry: ImageEntry,
   variant: 'thumbnail' | 'medium' | 'large' | 'original' = 'medium'
 ): string {
-  const raw = resolveVariant(entry, variant);
+  const raw = normalizeMediaUrl(resolveVariant(entry, variant));
   if (!raw) return '';
-  if (/^(https?:|data:|blob:)/.test(raw)) return raw;
+  if (/^(data:|blob:)/.test(raw)) return raw;
+  if (/^https?:\/\//.test(raw)) {
+    const stripped = raw.replace(/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i, '');
+    if (stripped.startsWith('/uploads')) {
+      return `${API_BASE}${stripped}`;
+    }
+    return raw;
+  }
   if (raw.startsWith('/uploads')) return `${API_BASE}${raw}`;
   return raw;
 }

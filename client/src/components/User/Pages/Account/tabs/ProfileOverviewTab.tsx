@@ -128,7 +128,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
               <div className="relative group shrink-0">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#FAF3E0] border-2 border-[#E5D7B7] flex items-center justify-center font-cormorant text-4xl font-bold text-[#8C6514] overflow-hidden shadow-xs">
                   {user.avatar ? (
-                    <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                    <img src={getImageUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
                   ) : (
                     <UserIcon size={52} className="text-[#8C6514]/70" />
                   )}

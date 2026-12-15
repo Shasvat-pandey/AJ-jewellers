@@ -173,7 +173,7 @@ export default function BagPage() {
                   window.scrollTo(0, 0);
                 }, "Sign in to complete your insured order & checkout");
               }}
-              className="block w-full text-center bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 md:py-5 hover:bg-[#3B0A14] transition-colors shadow-md cursor-pointer"
+              className="btn-wave-gold block w-full text-center bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 md:py-5 shadow-md cursor-pointer font-semibold"
             >
               PROCEED TO CHECKOUT
             </button>

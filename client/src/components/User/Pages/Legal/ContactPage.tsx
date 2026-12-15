@@ -95,93 +95,10 @@ export default function ContactPage() {
           </div>
         </div>
       </div>
-
-      {/* --- INTERACTIVE CONCIERGE MESSAGE FORM --- */}
-      <div className="bg-white p-8 md:p-10 border border-[#C9A24B]/30 rounded-sm shadow-sm">
-        <div className="mb-6">
-          <h2 className="font-cormorant text-3xl font-bold text-[#4A0E1B] mb-2">Send a Message</h2>
-          <p className="text-xs text-[#7A6A5C]">
-            Have a custom jewellery design query, gold exchange inquiry, or valuation request? Leave a message below.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-[10px] tracking-[0.2em] text-[#7A6A5C] uppercase mb-2 font-semibold">
-                Your Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g. Radhika Sharma"
-                className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 text-sm text-[#4A0E1B] outline-none focus:border-[#C9A24B] rounded-sm transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[10px] tracking-[0.2em] text-[#7A6A5C] uppercase mb-2 font-semibold">
-                Email Address *
-              </label>
-              <input
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="e.g. radhika@example.com"
-                className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 text-sm text-[#4A0E1B] outline-none focus:border-[#C9A24B] rounded-sm transition-colors"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[10px] tracking-[0.2em] text-[#7A6A5C] uppercase mb-2 font-semibold">
-              Mobile Number (Optional)
-            </label>
-            <input
-              type="tel"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '') })}
-              maxLength={10}
-              placeholder="e.g. 9876543210"
-              className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 text-sm text-[#4A0E1B] outline-none focus:border-[#C9A24B] rounded-sm transition-colors"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] tracking-[0.2em] text-[#7A6A5C] uppercase mb-2 font-semibold">
-              Message or Inquiry Details *
-            </label>
-            <textarea
-              required
-              rows={4}
-              value={formData.message}
-              onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-              placeholder="Please describe the jewellery piece, karat requirement, design concept, or question..."
-              className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 text-sm text-[#4A0E1B] outline-none focus:border-[#C9A24B] rounded-sm transition-colors resize-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full sm:w-auto px-8 py-3.5 bg-[#4A0E1B] text-[#F3E9D8] font-jost text-xs uppercase tracking-[0.2em] font-semibold hover:bg-[#3B0A14] transition-colors rounded-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-md"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                <span>Sending to Concierge...</span>
-              </>
-            ) : (
-              <>
-                <Send size={16} />
-                <span>Transmit Message</span>
-              </>
-            )}
-          </button>
-        </form>
+      <div className="flex justify-center">
+        <a href={`/visit-us?book=1`} className="btn-wave-gold flex-1 bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] tracking-[0.2em] uppercase py-4 shadow-md flex justify-center items-center cursor-pointer font-semibold">
+          Book an Appointment
+        </a>
       </div>
     </div>
   );

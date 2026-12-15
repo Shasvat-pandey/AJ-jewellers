@@ -27,8 +27,13 @@ export default function IntroSplash() {
   useEffect(() => {
     if (!visible) return;
     document.body.style.overflow = "hidden";
+
+    // Safety fallback: auto-dismiss after 4 seconds if video fails to play/end
+    const fallbackTimer = window.setTimeout(dismiss, 4000);
+
     return () => {
       document.body.style.overflow = "";
+      window.clearTimeout(fallbackTimer);
     };
   }, [visible]);
 
@@ -47,6 +52,7 @@ export default function IntroSplash() {
         muted
         playsInline
         onEnded={dismiss}
+        onError={dismiss}
         className="w-full h-full object-cover"
       />
 

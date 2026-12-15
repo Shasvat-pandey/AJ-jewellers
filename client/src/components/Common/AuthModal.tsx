@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { X, Eye, EyeOff, ShieldCheck, Mail, Lock, Phone, User as UserIcon } from "lucide-react";
 import { useAuth } from "./context/AuthContext";
 import { API_URL } from "../../utils/api";
 
 export default function AuthModal() {
   const {
+    user,
     isAuthModalOpen,
     authModalMode,
     authModalMessage,
@@ -12,8 +14,13 @@ export default function AuthModal() {
     login
   } = useAuth();
 
+  const location = useLocation();
+  const navigate = useNavigate();
+
   // Mode: 'login' | 'signup'
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  // Rotated per modal open / logout so browsers never offer previous login email/password history
+  const [fieldSeed, setFieldSeed] = useState(0);
 
   // Login states
   const [loginEmail, setLoginEmail] = useState("");
@@ -39,14 +46,40 @@ export default function AuthModal() {
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  // Sync mode with context
+  const resetFormState = () => {
+    setLoginEmail("");
+    setLoginPassword("");
+    setShowLoginPassword(false);
+    setName("");
+    setSignupEmail("");
+    setPhone("");
+    setSignupPassword("");
+    setConfirmPassword("");
+    setShowSignupPassword(false);
+    setShowConfirmPassword(false);
+    setOtpSent(false);
+    setOtp("");
+    setError(null);
+    setInfoMessage(null);
+  };
+
+  // Sync mode and wipe previous credentials whenever modal opens/closes or user logs out
   useEffect(() => {
     if (isAuthModalOpen) {
       setMode(authModalMode || 'login');
-      setError(null);
-      setInfoMessage(null);
+      resetFormState();
+      setFieldSeed((prev) => prev + 1);
+    } else {
+      resetFormState();
     }
   }, [isAuthModalOpen, authModalMode]);
+
+  useEffect(() => {
+    if (!user) {
+      resetFormState();
+      setFieldSeed((prev) => prev + 1);
+    }
+  }, [user]);
 
   // Handle ESC key press
   useEffect(() => {
@@ -87,8 +120,16 @@ export default function AuthModal() {
       const result = await login(loginEmail, loginPassword, 'customer');
       if (!result.success) {
         setError(result.error || "Invalid email or password.");
+      } else {
+        resetFormState();
+        // If on checkout, keep user on checkout to fill delivery address smoothly
+        if (location.pathname.startsWith('/checkout')) {
+          closeAuthModal();
+        } else {
+          closeAuthModal();
+          navigate('/account', { replace: true });
+        }
       }
-      // On success, AuthContext triggers handleAuthSuccess() which closes modal and executes pending action
     } catch {
       setError("Unable to connect to server. Please try again.");
     } finally {
@@ -163,7 +204,16 @@ export default function AuthModal() {
       if (data.success) {
         // Automatically sign in the user
         const loginRes = await login(signupEmail, signupPassword, 'customer');
-        if (!loginRes.success) {
+        if (loginRes.success) {
+          resetFormState();
+          // If on checkout page, keep user on checkout to fill address directly
+          if (location.pathname.startsWith('/checkout')) {
+            closeAuthModal();
+          } else {
+            closeAuthModal();
+            navigate('/account?complete=1', { replace: true });
+          }
+        } else {
           setError(loginRes.error || "Account created, but sign-in failed. Please sign in manually.");
           setMode('login');
           setLoginEmail(signupEmail);
@@ -263,7 +313,7 @@ export default function AuthModal() {
 
           {/* SIGN IN FORM */}
           {mode === 'login' && (
-            <form onSubmit={handleLoginSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleLoginSubmit} autoComplete="off" className="flex flex-col gap-4">
               <div>
                 <label className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-1.5 uppercase">
                   Email Address
@@ -271,7 +321,9 @@ export default function AuthModal() {
                 <div className="relative">
                   <Mail className="w-4 h-4 text-[#7A6A5C]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    name={`aj_modal_email_${fieldSeed}`}
                     type="email"
+                    autoComplete="off"
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
@@ -288,7 +340,9 @@ export default function AuthModal() {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#7A6A5C]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    name={`aj_modal_password_${fieldSeed}`}
                     type={showLoginPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     required
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
@@ -309,7 +363,7 @@ export default function AuthModal() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 bg-[#3B0E17] text-[#F3E9D8] font-jost text-xs md:text-sm tracking-[0.16em] uppercase py-3.5 px-6 hover:bg-[#4A0E1B] transition-colors disabled:opacity-60 cursor-pointer shadow-sm"
+                className="mt-2 btn-wave-gold bg-[#3B0E17] text-[#F3E9D8] font-jost text-xs md:text-sm tracking-[0.16em] uppercase py-3.5 px-6 font-semibold disabled:opacity-60 cursor-pointer shadow-sm"
               >
                 {submitting ? "Signing In..." : "Sign In"}
               </button>
@@ -395,6 +449,7 @@ export default function AuthModal() {
                       <Lock className="w-4 h-4 text-[#7A6A5C]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type={showSignupPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         required
                         value={signupPassword}
                         onChange={(e) => setSignupPassword(e.target.value)}
@@ -419,6 +474,7 @@ export default function AuthModal() {
                       <Lock className="w-4 h-4 text-[#7A6A5C]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type={showConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
@@ -438,7 +494,7 @@ export default function AuthModal() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="mt-2 bg-[#3B0E17] text-[#F3E9D8] font-jost text-xs md:text-sm tracking-[0.16em] uppercase py-3 px-6 hover:bg-[#4A0E1B] transition-colors disabled:opacity-60 cursor-pointer shadow-sm"
+                    className="mt-2 btn-wave-gold bg-[#3B0E17] text-[#F3E9D8] font-jost text-xs md:text-sm tracking-[0.16em] uppercase py-3 px-6 font-semibold disabled:opacity-60 cursor-pointer shadow-sm"
                   >
                     {submitting ? "Sending Verification Code..." : "Send Verification OTP"}
                   </button>
@@ -487,7 +543,7 @@ export default function AuthModal() {
                   <button
                     type="submit"
                     disabled={submitting || otp.length < 6}
-                    className="bg-[#C9A24B] text-white font-jost text-xs md:text-sm tracking-[0.16em] uppercase py-3.5 px-6 hover:bg-[#b08d40] transition-colors disabled:opacity-60 cursor-pointer shadow-sm mt-1"
+                    className="btn-wave-burgundy bg-[#C9A24B] text-white font-jost text-xs md:text-sm tracking-[0.16em] uppercase py-3.5 px-6 font-semibold disabled:opacity-60 cursor-pointer shadow-sm mt-1"
                   >
                     {submitting ? "Verifying..." : "Verify & Complete Registration"}
                   </button>

@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { MapPin, Truck, AlertCircle, Building2, Wallet, CheckCircle2, Map } from "lucide-react";
+import { MapPin, Truck, AlertCircle, Building2, Wallet, CheckCircle2, Map, Sparkles, Edit3 } from "lucide-react";
 import GoogleDeliveryMap from "../../../Common/GoogleDeliveryMap";
 import { useAuth } from "../../../../components/Common/context/AuthContext";
 import { useToast } from "../../../../components/Common/context/ToastContext";
@@ -18,7 +18,7 @@ interface CartItem {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { user, requireAuth } = useAuth();
+  const { user, requireAuth, updateUser } = useAuth();
   const { showToast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -86,9 +86,114 @@ export default function CheckoutPage() {
       .catch(() => { });
   }, [cart.length]);
 
-  // Safe prefill of all logged-in customer details including address
+  // Saved addresses from logged-in user profile
+  const savedAddresses = useMemo(() => {
+    if (!user) return [];
+    if (Array.isArray(user.addresses) && user.addresses.length > 0) {
+      return user.addresses.filter((a: any) => a && (a.addressLine || a.city));
+    }
+    if (user.address && user.address.trim()) {
+      return [{
+        _id: "profile_default",
+        tag: "Profile Address",
+        isDefault: true,
+        name: user.name || "",
+        phone: user.phone || "",
+        addressLine: user.address,
+        city: user.city || "",
+        state: user.state || "",
+        pincode: user.pincode || ""
+      }];
+    }
+    return [];
+  }, [user]);
+
+  const [addressMode, setAddressMode] = useState<"saved" | "manual">("saved");
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [saveNewAddressToProfile, setSaveNewAddressToProfile] = useState(true);
+  const [newAddressTag, setNewAddressTag] = useState("Home");
+  const [showAddressDetails, setShowAddressDetails] = useState(false);
+
+  // Multi-tier precision geocoding for Indian addresses & PIN codes
+  const geocodeAddress = useCallback(async (street: string, city: string, state: string, pincode: string) => {
+    const cleanPin = (pincode || "").replace(/\D/g, '').slice(0, 6);
+    const cleanCity = (city || "").trim();
+    const cleanState = (state || "").trim();
+    // Clean street: remove flat/apt/room details that cause Nominatim to fail
+    const cleanStreet = (street || "")
+      .replace(/(flat|apt|apartment|room|block|floor|house|h\.no|door|plot)\s*#?\s*[\w\d]+[-/]?[\w\d]*/gi, '')
+      .replace(/[#,/]/g, ' ')
+      .trim();
+
+    setIsLocating(true);
+    try {
+      // Tier 1: Clean street + city + pin in India
+      if (cleanStreet && cleanCity) {
+        const query1 = `${cleanStreet}, ${cleanCity}${cleanPin ? ", " + cleanPin : ""}, India`;
+        const res1 = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(query1)}`
+        );
+        const data1 = await res1.json();
+        if (Array.isArray(data1) && data1.length > 0 && data1[0].lat && data1[0].lon) {
+          setMapPosition({ lat: parseFloat(data1[0].lat), lng: parseFloat(data1[0].lon) });
+          setLocationLabel(data1[0].display_name.split(",").slice(0, 3).join(","));
+          return;
+        }
+      }
+
+      // Tier 2: Exact 6-digit Indian PIN code query (reliably returns the exact locality area)
+      if (cleanPin.length === 6) {
+        const res2 = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&postalcode=${cleanPin}&country=India`
+        );
+        const data2 = await res2.json();
+        if (Array.isArray(data2) && data2.length > 0 && data2[0].lat && data2[0].lon) {
+          setMapPosition({ lat: parseFloat(data2[0].lat), lng: parseFloat(data2[0].lon) });
+          setLocationLabel(data2[0].display_name.split(",").slice(0, 3).join(","));
+          return;
+        }
+      }
+
+      // Tier 3: City and State
+      if (cleanCity) {
+        const query3 = `${cleanCity}${cleanState ? ", " + cleanState : ""}, India`;
+        const res3 = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(query3)}`
+        );
+        const data3 = await res3.json();
+        if (Array.isArray(data3) && data3.length > 0 && data3[0].lat && data3[0].lon) {
+          setMapPosition({ lat: parseFloat(data3[0].lat), lng: parseFloat(data3[0].lon) });
+          setLocationLabel(data3[0].display_name.split(",").slice(0, 3).join(","));
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn("Geocoding lookup notice:", err);
+    } finally {
+      setIsLocating(false);
+    }
+  }, []);
+
+  // Initialize selected address when saved addresses are loaded or updated
   useEffect(() => {
-    if (user) {
+    if (savedAddresses.length > 0) {
+      const defaultAddr = savedAddresses.find((a: any) => a.isDefault) || savedAddresses[0];
+      setSelectedAddressId(defaultAddr._id || "profile_default");
+      setAddressMode("saved");
+      setPinManual(false);
+      setFormData(prev => ({
+        ...prev,
+        name: defaultAddr.name || user?.name || prev.name,
+        phone: defaultAddr.phone || user?.phone || prev.phone,
+        email: user?.email || prev.email,
+        address: defaultAddr.addressLine || prev.address,
+        city: defaultAddr.city || prev.city,
+        state: defaultAddr.state || prev.state,
+        pincode: defaultAddr.pincode || prev.pincode,
+      }));
+      geocodeAddress(defaultAddr.addressLine || "", defaultAddr.city || "", defaultAddr.state || "", defaultAddr.pincode || "");
+    } else if (user) {
+      setAddressMode("manual");
       setFormData(prev => ({
         ...prev,
         name: user.name || prev.name,
@@ -97,10 +202,29 @@ export default function CheckoutPage() {
         address: user.address || prev.address,
         city: user.city || prev.city,
         state: user.state || prev.state,
-        pincode: user.pincode || prev.pincode
+        pincode: user.pincode || prev.pincode,
       }));
+      if (user.address || user.city || user.pincode) {
+        geocodeAddress(user.address || "", user.city || "", user.state || "", user.pincode || "");
+      }
     }
-  }, [user]);
+  }, [savedAddresses, user, geocodeAddress]);
+
+  const handleSelectAddress = (addr: any) => {
+    setSelectedAddressId(addr._id || "");
+    setAddressMode("saved");
+    setPinManual(false);
+    setFormData(prev => ({
+      ...prev,
+      name: addr.name || user?.name || prev.name,
+      phone: addr.phone || user?.phone || prev.phone,
+      address: addr.addressLine || "",
+      city: addr.city || "",
+      state: addr.state || "",
+      pincode: addr.pincode || "",
+    }));
+    geocodeAddress(addr.addressLine || "", addr.city || "", addr.state || "", addr.pincode || "");
+  };
 
   // Fetch store bank details
   useEffect(() => {
@@ -126,7 +250,11 @@ export default function CheckoutPage() {
   const total = cartTotal + shipping;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    if (name === "address" || name === "city" || name === "state" || name === "pincode") {
+      setPinManual(false);
+    }
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handleMapClick = (lat: number, lng: number) => {
@@ -135,34 +263,18 @@ export default function CheckoutPage() {
     setLocationLabel("Custom pinned location — click elsewhere to move the pin");
   };
 
-  // Auto-pin the map from the typed address
+  // Auto-pin the map from the typed address (debounced)
   useEffect(() => {
     if (pinManual) return;
-    const query = [formData.address, formData.city, formData.state, formData.pincode]
-      .map(s => s.trim()).filter(Boolean).join(", ");
     const hasPincode = /^\d{6}$/.test(formData.pincode.trim());
-    const hasCityState = formData.city.trim().length >= 3 && formData.state.trim().length >= 2;
-    if (!hasPincode && !hasCityState) return;
+    const hasCity = formData.city.trim().length >= 3;
+    if (!hasPincode && !hasCity) return;
 
-    setIsLocating(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(query + ", India")}`
-        );
-        const data = await res.json();
-        if (!pinManual && Array.isArray(data) && data.length > 0) {
-          setMapPosition({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) });
-          setLocationLabel(data[0].display_name.split(",").slice(0, 3).join(","));
-        }
-      } catch {
-        // Geocoding fallback
-      } finally {
-        setIsLocating(false);
-      }
-    }, 800);
+    const t = setTimeout(() => {
+      geocodeAddress(formData.address, formData.city, formData.state, formData.pincode);
+    }, 700);
     return () => clearTimeout(t);
-  }, [formData.address, formData.city, formData.state, formData.pincode, locateNonce, pinManual]);
+  }, [formData.address, formData.city, formData.state, formData.pincode, pinManual, geocodeAddress]);
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,6 +355,51 @@ export default function CheckoutPage() {
         window.dispatchEvent(new Event("storage"));
         window.dispatchEvent(new Event("cart_updated"));
 
+        // Persist newly entered address to profile if requested
+        if (user && addressMode === "manual" && saveNewAddressToProfile && cleanPincode) {
+          try {
+            const currentAddrs = Array.isArray(user.addresses) ? [...user.addresses] : [];
+            const newAddr = {
+              _id: "addr_" + Date.now(),
+              tag: newAddressTag || "Home",
+              isDefault: currentAddrs.length === 0,
+              name: formData.name.trim(),
+              phone: cleanPhone,
+              addressLine: formData.address.trim(),
+              city: formData.city.trim(),
+              state: formData.state.trim(),
+              pincode: cleanPincode,
+            };
+            const updatedAddrs = [...currentAddrs, newAddr];
+            fetch(`${API_URL}/users/${user._id}`, {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+              },
+              credentials: "include",
+              body: JSON.stringify({
+                addresses: updatedAddrs,
+                ...(currentAddrs.length === 0 ? {
+                  address: newAddr.addressLine,
+                  city: newAddr.city,
+                  state: newAddr.state,
+                  pincode: newAddr.pincode
+                } : {})
+              })
+            })
+              .then(res => res.json())
+              .then(resData => {
+                if (resData.success && resData.data) {
+                  updateUser(resData.data);
+                }
+              })
+              .catch(() => {});
+          } catch (e) {
+            // Non-blocking
+          }
+        }
+
         showToast("Order placed successfully! Initial status: Pending Verification.", "success");
         const orderRef = `AJ-${data.data._id.toString().slice(-6).toUpperCase()}`;
         navigate("/order-confirmed", {
@@ -308,52 +465,234 @@ export default function CheckoutPage() {
 
             {/* Contact & Shipping Details */}
             <div className="bg-white border border-[#4A0E1B]/10 p-6 md:p-8 shadow-sm">
-              <h2 className="font-cormorant text-2xl md:text-3xl text-[#4A0E1B] mb-6 flex items-center gap-3">
-                <MapPin size={24} className="text-[#C9A24B]" />
-                Delivery Information
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label htmlFor="checkout-name" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Full Name *</label>
-                  <input id="checkout-name" type="text" name="name" required value={formData.name} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="Ananya Sharma" />
-                </div>
-                <div>
-                  <label htmlFor="checkout-email" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Email *</label>
-                  <input id="checkout-email" type="email" name="email" required value={formData.email} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="ananya@example.com" />
-                </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-[#E5D7B7]/60">
+                <h2 className="font-cormorant text-2xl md:text-3xl text-[#4A0E1B] flex items-center gap-3">
+                  <MapPin size={24} className="text-[#C9A24B]" />
+                  Delivery Information
+                </h2>
+                {user && (
+                  <Link
+                    to="/account?tab=addresses"
+                    className="font-jost text-xs text-[#C9A24B] hover:text-[#4A0E1B] flex items-center gap-1.5 transition-colors uppercase tracking-wider font-semibold"
+                  >
+                    <span>Manage Profile Addresses</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label htmlFor="checkout-phone" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Phone Number (10 digits) *</label>
-                  <input id="checkout-phone" type="tel" name="phone" required maxLength={10} value={formData.phone} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="9876543210" />
-                </div>
-                <div>
-                  <label htmlFor="checkout-pincode" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Pincode (6 digits) *</label>
-                  <input id="checkout-pincode" type="text" name="pincode" required value={formData.pincode} onChange={handleChange} maxLength={6} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="700001" />
-                </div>
-              </div>
+              {/* SAVED PROFILE ADDRESS VS MANUAL ENTRY TOGGLE (When user is logged in and has saved addresses) */}
+              {user && savedAddresses.length > 0 && (
+                <div className="mb-6">
+                  <div className="grid grid-cols-2 gap-3 p-1 bg-[#FDFBF4] border border-[#E5D7B7] rounded-lg mb-5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddressMode("saved");
+                        const activeAddr = savedAddresses.find((a: any) => a._id === selectedAddressId) || savedAddresses[0];
+                        if (activeAddr) handleSelectAddress(activeAddr);
+                      }}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md font-jost text-xs uppercase tracking-wider font-semibold transition-all cursor-pointer ${
+                        addressMode === "saved"
+                          ? "bg-[#4A0E1B] text-[#FDFBF7] shadow-sm"
+                          : "text-[#7A6A5C] hover:text-[#4A0E1B]"
+                      }`}
+                    >
+                      <Sparkles size={14} className={addressMode === "saved" ? "text-[#C9A24B]" : "text-[#7A6A5C]"} />
+                      <span>Use Saved Address ({savedAddresses.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAddressMode("manual")}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md font-jost text-xs uppercase tracking-wider font-semibold transition-all cursor-pointer ${
+                        addressMode === "manual"
+                          ? "bg-[#4A0E1B] text-[#FDFBF7] shadow-sm"
+                          : "text-[#7A6A5C] hover:text-[#4A0E1B]"
+                      }`}
+                    >
+                      <Edit3 size={14} className={addressMode === "manual" ? "text-[#C9A24B]" : "text-[#7A6A5C]"} />
+                      <span>Enter New / Manual</span>
+                    </button>
+                  </div>
 
-              <div className="mb-4">
-                <label htmlFor="checkout-address" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Street Address *</label>
-                <textarea id="checkout-address" name="address" required rows={3} value={formData.address} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors resize-none" placeholder="Flat No, Wing, Street, Landmark"></textarea>
-              </div>
+                  {/* SAVED ADDRESS CARDS GRID */}
+                  {addressMode === "saved" && (
+                    <div className="space-y-3 mb-6">
+                      <div className="flex items-center justify-between">
+                        <span className="font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] uppercase font-semibold">
+                          Select Delivery Destination:
+                        </span>
+                        <span className="font-jost text-[10px] text-[#C9A24B] bg-[#C9A24B]/10 px-2 py-0.5 rounded-full font-medium">
+                          Auto-filled from Profile
+                        </span>
+                      </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="checkout-city" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">City *</label>
-                  <input id="checkout-city" type="text" name="city" required value={formData.city} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="Kolkata" />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        {savedAddresses.map((addr: any) => {
+                          const isSelected = selectedAddressId === addr._id;
+                          return (
+                            <div
+                              key={addr._id}
+                              onClick={() => handleSelectAddress(addr)}
+                              className={`p-4 border-2 rounded-xl cursor-pointer transition-all relative ${
+                                isSelected
+                                  ? "border-[#C9A24B] bg-[#FDFBF4] shadow-xs"
+                                  : "border-gray-200 hover:border-[#C9A24B]/50 bg-white"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                                    isSelected ? "border-[#C9A24B] bg-[#C9A24B]" : "border-gray-300"
+                                  }`}>
+                                    {isSelected && <span className="w-1.5 h-1.5 bg-white rounded-full"></span>}
+                                  </span>
+                                  <span className="font-jost text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-[#4A0E1B]/10 text-[#4A0E1B]">
+                                    {addr.tag || "Home"}
+                                  </span>
+                                </div>
+                                {addr.isDefault && (
+                                  <span className="font-jost text-[9px] uppercase tracking-wider text-[#9B783E] font-semibold bg-[#C9A24B]/15 px-2 py-0.5 rounded-full">
+                                    Primary
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="font-cormorant text-lg font-bold text-[#4A0E1B] truncate">
+                                {addr.name || user.name}
+                              </p>
+                              <p className="font-jost text-xs text-[#7A6A5C] line-clamp-2 mt-0.5">
+                                {addr.addressLine}
+                              </p>
+                              <p className="font-jost text-xs text-[#7A6A5C] mt-1">
+                                {addr.city}, {addr.state} — {addr.pincode}
+                              </p>
+                              <p className="font-jost text-[11px] text-[#4A0E1B] font-medium mt-1">
+                                📞 {addr.phone || user.phone}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* QUICK EDIT / VIEW TOGGLE */}
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowAddressDetails(prev => !prev)}
+                          className="font-jost text-xs text-[#4A0E1B] hover:text-[#C9A24B] flex items-center gap-1.5 transition-colors underline cursor-pointer"
+                        >
+                          <Edit3 size={13} />
+                          <span>{showAddressDetails ? "Hide full address input fields" : "Review or edit individual address fields"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <label htmlFor="checkout-state" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">State *</label>
-                  <input id="checkout-state" type="text" name="state" required value={formData.state} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="West Bengal" />
+              )}
+
+              {/* INPUT FIELDS (Always visible when in manual mode, or collapsible in saved mode) */}
+              {(addressMode === "manual" || showAddressDetails || !user || savedAddresses.length === 0) && (
+                <div className="animate-in fade-in duration-200">
+                  {addressMode === "manual" && user && (
+                    <div className="mb-4 p-3 bg-amber-50/60 border border-amber-200/70 rounded-md flex items-center justify-between text-xs text-[#4A0E1B] font-jost">
+                      <span>Entering a custom delivery address for this order.</span>
+                      {savedAddresses.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddressMode("saved");
+                            const activeAddr = savedAddresses.find((a: any) => a._id === selectedAddressId) || savedAddresses[0];
+                            if (activeAddr) handleSelectAddress(activeAddr);
+                          }}
+                          className="text-[#C9A24B] font-semibold underline hover:text-[#4A0E1B]"
+                        >
+                          Use Profile Address
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label htmlFor="checkout-name" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Full Name *</label>
+                      <input id="checkout-name" type="text" name="name" required value={formData.name} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="Ananya Sharma" />
+                    </div>
+                    <div>
+                      <label htmlFor="checkout-email" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Email *</label>
+                      <input id="checkout-email" type="email" name="email" required value={formData.email} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="ananya@example.com" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label htmlFor="checkout-phone" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Phone Number (10 digits) *</label>
+                      <input id="checkout-phone" type="tel" name="phone" required maxLength={10} value={formData.phone} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="9876543210" />
+                    </div>
+                    <div>
+                      <label htmlFor="checkout-pincode" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Pincode (6 digits) *</label>
+                      <input id="checkout-pincode" type="text" name="pincode" required value={formData.pincode} onChange={handleChange} maxLength={6} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="700001" />
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <label htmlFor="checkout-address" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">Street Address *</label>
+                    <textarea id="checkout-address" name="address" required rows={3} value={formData.address} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors resize-none" placeholder="Flat No, Wing, Street, Landmark"></textarea>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="checkout-city" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">City *</label>
+                      <input id="checkout-city" type="text" name="city" required value={formData.city} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="Kolkata" />
+                    </div>
+                    <div>
+                      <label htmlFor="checkout-state" className="block font-jost text-[11px] tracking-[0.12em] text-[#7A6A5C] mb-2 uppercase">State *</label>
+                      <input id="checkout-state" type="text" name="state" required value={formData.state} onChange={handleChange} className="w-full bg-white border border-[#4A0E1B]/20 focus:border-[#C9A24B] px-4 py-3 font-jost text-sm text-[#4A0E1B] outline-none transition-colors" placeholder="West Bengal" />
+                    </div>
+                  </div>
+
+                  {/* SAVE TO PROFILE OPTION (in manual mode for logged-in users) */}
+                  {user && addressMode === "manual" && (
+                    <div className="mt-5 p-4 bg-[#FDFBF4] border border-[#E5D7B7] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={saveNewAddressToProfile}
+                          onChange={(e) => setSaveNewAddressToProfile(e.target.checked)}
+                          className="w-4 h-4 rounded-xs text-[#C9A24B] accent-[#C9A24B] cursor-pointer"
+                        />
+                        <span className="font-jost text-xs text-[#4A0E1B] font-medium">
+                          Save this address to my profile for future orders
+                        </span>
+                      </label>
+
+                      {saveNewAddressToProfile && (
+                        <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                          <span className="font-jost text-[10px] text-[#7A6A5C] uppercase tracking-wider">Tag:</span>
+                          {["Home", "Office", "Other"].map((tag) => (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() => setNewAddressTag(tag)}
+                              className={`px-2.5 py-1 text-[10px] font-jost uppercase tracking-wider rounded-md font-semibold transition-colors cursor-pointer ${
+                                newAddressTag === tag
+                                  ? "bg-[#4A0E1B] text-[#FDFBF7]"
+                                  : "bg-white border border-gray-300 text-[#7A6A5C] hover:border-[#4A0E1B]"
+                              }`}
+                            >
+                              {tag}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </div>
 
             {/* GOOGLE MAPS PRECISION PINPOINT & DELIVERY COORDINATES */}
-            <div className="bg-[#FFFDF9] border border-[#E5D7B7] rounded-2xl p-6 md:p-8 shadow-sm">
+            <div className="bg-[#FFFDF9] border border-[#E5D7B7] rounded-2xl p-6 md:p-8 shadow-sm relative isolate z-0">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
                 <h2 className="font-cormorant text-3xl md:text-4xl text-[#4A0E1B] flex items-center gap-3">
                   <MapPin size={28} className="text-[#9B783E]" />
@@ -543,7 +882,7 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={isProcessing}
-              className="w-full bg-[#4A0E1B] text-[#FDFBF4] py-4 md:py-5 font-jost text-xs md:text-sm tracking-[0.2em] uppercase font-semibold hover:bg-[#380A14] transition-colors disabled:opacity-50 cursor-pointer shadow-md"
+              className="btn-wave-gold w-full bg-[#4A0E1B] text-[#FDFBF4] py-4 md:py-5 font-jost text-xs md:text-sm tracking-[0.2em] uppercase font-semibold disabled:opacity-50 cursor-pointer shadow-md"
             >
               {isProcessing ? "PROCESSING ORDER..." : `PLACE ORDER (₹${total.toLocaleString('en-IN')})`}
             </button>

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { User } from "../../../Common/context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { getImageUrl } from "../../../../utils/imageUrl";
 
 export type AccountTab = 
   | "overview" 
@@ -59,7 +60,7 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
           <div className="relative mb-3">
             <div className="w-16 h-16 rounded-full bg-[#4A0E1B] text-[#F3E9D8] flex items-center justify-center font-cormorant text-2xl font-semibold shadow-inner border-2 border-[#C9A24B]/40 overflow-hidden">
               {user.avatar ? (
-                <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                <img src={getImageUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
               ) : (
                 <UserIcon size={28} className="text-[#F3E9D8]/90" />
               )}

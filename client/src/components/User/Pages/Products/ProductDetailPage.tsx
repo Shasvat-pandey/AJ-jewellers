@@ -340,13 +340,13 @@ export default function ProductDetailPage() {
             className={`w-full font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 mb-4 transition-colors shadow-sm ${
               isOutOfStock
                 ? "bg-[#EAE3D5] text-[#7A6A5C] cursor-not-allowed border border-[#D5CCA8]"
-                : "bg-[#4A0E1B] text-[#F3E9D8] hover:bg-[#3B0A14] cursor-pointer"
+                : "btn-wave-gold bg-[#4A0E1B] text-[#F3E9D8] cursor-pointer font-semibold"
             }`}
           >
             {isOutOfStock ? "Out of Stock" : "Add To Bag"}
           </button>
 
-          <Link to="/visit-us?book=1" className="block w-full text-center border border-[#4A0E1B]/30 text-[#4A0E1B] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 mb-8 hover:bg-[#4A0E1B] hover:text-[#F3E9D8] transition-colors">
+          <Link to="/visit-us?book=1" className="btn-wave-burgundy block w-full text-center border border-[#4A0E1B]/30 text-[#4A0E1B] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 mb-8 font-semibold cursor-pointer">
             Book a viewing for this piece
           </Link>
 

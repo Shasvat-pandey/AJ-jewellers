@@ -177,7 +177,7 @@ export default function VisitUsPage() {
                     setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
                   }, "Sign in to book a private viewing or boutique visit");
                 }}
-                className="flex-1 bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] tracking-[0.2em] uppercase py-4 hover:bg-[#3B0A14] transition-colors shadow-md flex justify-center items-center cursor-pointer"
+                className="btn-wave-gold flex-1 bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] tracking-[0.2em] uppercase py-4 shadow-md flex justify-center items-center cursor-pointer font-semibold"
               >
                 Book Appointment
               </button>
@@ -274,7 +274,7 @@ export default function VisitUsPage() {
                 <textarea rows={3} name="message" value={formData.message} onChange={(e) => setFormData({...formData, message: e.target.value})} required placeholder="Bridal set, solitaire ring, gold exchange..." className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3.5 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost placeholder:text-[#7A6A5C]/60 resize-none transition-colors"></textarea>
               </div>
               
-              <button type="submit" className="w-full bg-[#C9A24B] text-[#FDFBF4] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 hover:bg-[#b08d40] transition-colors mt-2 shadow-md cursor-pointer font-semibold">
+              <button type="submit" className="btn-wave-burgundy w-full bg-[#C9A24B] text-[#FDFBF4] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase py-4 mt-2 shadow-md cursor-pointer font-semibold">
                 Confirm Request
               </button>
             </form>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../Common/context/AuthContext";
 import { useToast } from "../../../Common/context/ToastContext";
@@ -78,6 +78,42 @@ export default function AccountPage() {
       navigate("/admin-dashboard", { replace: true });
     }
   }, [user, authLoading, navigate, openAuthModal]);
+
+  const hasHandledParams = useRef(false);
+
+  // Auto-open profile completion modal only for newly registered users missing address, or explicit ?edit=1
+  useEffect(() => {
+    if (!user) {
+      hasHandledParams.current = false;
+      return;
+    }
+    if (hasHandledParams.current) return;
+
+    const isCompleteParam = searchParams.get("complete") === "1";
+    const isEditParam = searchParams.get("edit") === "1";
+
+    if (isCompleteParam || isEditParam) {
+      hasHandledParams.current = true;
+      const hasExistingProfile = Boolean(
+        user.address?.trim() ||
+        (Array.isArray(user.addresses) && user.addresses.length > 0)
+      );
+
+      if (isEditParam || (isCompleteParam && !hasExistingProfile)) {
+        setIsEditProfileOpen(true);
+        if (isCompleteParam) {
+          showToast("Welcome! Please complete your profile and delivery address.", "info");
+        }
+      }
+
+      // Clean query params from URL without creating navigation loop
+      const newParams = new URLSearchParams(window.location.search);
+      newParams.delete("complete");
+      newParams.delete("edit");
+      const cleanSearch = newParams.toString() ? `?${newParams.toString()}` : "";
+      window.history.replaceState(null, "", `${window.location.pathname}${cleanSearch}`);
+    }
+  }, [user, searchParams, showToast]);
 
   // Fetch Orders
   const fetchMyOrders = useCallback(async () => {
@@ -180,7 +216,7 @@ export default function AccountPage() {
         </p>
         <button
           onClick={() => openAuthModal({ mode: "login", message: "Sign in to access your orders, invoices & profile" })}
-          className="bg-[#4A0E1B] text-[#F3E9D8] font-jost text-xs tracking-[0.2em] uppercase px-8 py-4 hover:bg-[#3B0A14] transition-colors cursor-pointer shadow-md rounded-lg font-semibold"
+          className="btn-wave-gold bg-[#4A0E1B] text-[#F3E9D8] font-jost text-xs tracking-[0.2em] uppercase px-8 py-4 cursor-pointer shadow-md rounded-lg font-semibold"
         >
           Sign In / Create Account
         </button>
@@ -367,8 +403,19 @@ export default function AccountPage() {
           setIsAddressModalOpen(false);
           setEditingAddress(null);
         }}
-        onSuccess={(updatedAddrs) => {
-          updateUser({ addresses: updatedAddrs });
+        onSuccess={(updatedAddrs, fullUserData) => {
+          if (fullUserData) {
+            updateUser(fullUserData);
+          } else {
+            const def = updatedAddrs.find(a => a.isDefault) || updatedAddrs[0];
+            updateUser({
+              addresses: updatedAddrs,
+              address: def?.addressLine,
+              city: def?.city,
+              state: def?.state,
+              pincode: def?.pincode
+            });
+          }
         }}
       />
 

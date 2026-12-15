@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db'); 
 const dns = require("dns");
 const path = require('path');
@@ -11,6 +12,14 @@ const xss = require('xss-clean');
 const hpp = require('hpp');
 const cookieParser = require('cookie-parser');
 const auditLog = require('./middleware/auditMiddleware');
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('⚠️ Unhandled Promise Rejection at:', promise, 'reason:', reason);
+});
+process.on('uncaughtException', (error) => {
+  console.error('🚨 Uncaught Exception:', error);
+  process.exit(1);
+});
 
 dotenv.config();
 
@@ -42,10 +51,11 @@ if (!JWT_SECRET) {
   process.exit(1);
 }
 
-// Ensure private and public upload directories exist
-const publicUploadsDir = path.join(__dirname, 'uploads');
-const privateEvidenceDir = path.join(__dirname, 'uploads', 'evidence');
-const archivesDir = path.join(__dirname, 'archives', 'invoices');
+// Ensure private and public upload directories exist (Supports Render Persistent Disks via UPLOADS_DIR)
+const baseUploadsDir = process.env.UPLOADS_DIR || path.join(__dirname, 'uploads');
+const publicUploadsDir = baseUploadsDir;
+const privateEvidenceDir = path.join(baseUploadsDir, 'evidence');
+const archivesDir = process.env.ARCHIVES_DIR || path.join(__dirname, 'archives', 'invoices');
 [publicUploadsDir, privateEvidenceDir, archivesDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -70,7 +80,7 @@ async function startServer() {
 
     // Add localhost dev defaults if not in production
     if (process.env.NODE_ENV !== 'production') {
-      ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000'].forEach(devOrigin => {
+      ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5174', 'http://127.0.0.1:5174', 'http://localhost:3000'].forEach(devOrigin => {
         if (!allowedOrigins.includes(devOrigin)) {
           allowedOrigins.push(devOrigin);
         }
@@ -84,11 +94,34 @@ async function startServer() {
         
         const normalizedOrigin = origin.replace(/\/+$/, '');
         if (allowedOrigins.indexOf(normalizedOrigin) !== -1) {
-          callback(null, true);
-        } else {
-          console.warn(`[CORS Blocked] Origin not allowed: ${origin}`);
-          callback(new Error(`CORS Error: Origin ${origin} not allowed by Access-Control-Allow-Origin`));
+          return callback(null, true);
         }
+
+        // In development / testing: automatically permit tunnels (Cloudflare, localtunnel, ngrok) and LAN IPs
+        if (process.env.NODE_ENV !== 'production') {
+          try {
+            const parsed = new URL(normalizedOrigin);
+            const host = parsed.hostname.toLowerCase();
+            if (
+              host === 'localhost' ||
+              host === '127.0.0.1' ||
+              host.endsWith('.trycloudflare.com') ||
+              host.endsWith('.loca.lt') ||
+              host.endsWith('.ngrok-free.app') ||
+              host.endsWith('.ngrok.io') ||
+              /^192\.168\.\d+\.\d+$/.test(host) ||
+              /^10\.\d+\.\d+\.\d+$/.test(host) ||
+              /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(host)
+            ) {
+              return callback(null, true);
+            }
+          } catch {
+            // malformed origin URL
+          }
+        }
+
+        console.warn(`[CORS Blocked] Origin not allowed: ${origin}`);
+        callback(new Error(`CORS Error: Origin ${origin} not allowed by Access-Control-Allow-Origin`));
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -191,7 +224,19 @@ async function startServer() {
     const orderRoutes = require('./routes/orderRoutes');
     const paymentRoutes = require('./routes/paymentRoutes');
     const reviewRoutes = require('./routes/reviewRoutes');
-    const appointmentRoutes = require('./routes/appointmentRoutes');
+    const appointmentRoutes = require('./routes/appointmentRoutes'); // SEC-09 & FT-11 internal appointment API
+    const newsletterRoutes = require('./routes/newsletterRoutes');
+
+    // --- HEALTH CHECK (Render & Uptime Monitoring) ---
+    app.get(['/health', '/api/health'], (req, res) => {
+      res.status(200).json({
+        status: 'ok',
+        service: 'aj-jewellers-api',
+        database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+        uptime: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString()
+      });
+    });
 
     // --- USE ALL ROUTES ---
     app.use('/api/products', productRoutes);
@@ -201,6 +246,7 @@ async function startServer() {
     app.use('/api/payment', paymentRoutes); // Decommissioned / 410 Gone handler
     app.use('/api/reviews', reviewRoutes);
     app.use('/api/appointments', appointmentRoutes); // SEC-09 & FT-11 internal appointment API
+    app.use('/api/newsletter', newsletterRoutes);
 
     // Global 404 handler for unknown API routes
     app.use('/api', (req, res) => {
@@ -227,9 +273,34 @@ async function startServer() {
     const { startArchiveCleaner } = require('./services/archiveCleaner');
     startArchiveCleaner();
 
-    app.listen(PORT, () => {
-      console.log(`🚀 AJ Jewellers server running on http://localhost:${PORT}`);
+    const server = app.listen(PORT, () => {
+      console.log(`🚀 AJ Jewellers server running on port ${PORT}`);
     });
+
+    // Graceful shutdown handler for Render rolling deploys & container lifecycle
+    const handleShutdown = async (signal) => {
+      console.log(`\n🛑 Received ${signal}. Shutting down AJ Jewellers server gracefully...`);
+      server.close(async () => {
+        console.log('🔒 HTTP server closed.');
+        try {
+          await mongoose.connection.close(false);
+          console.log('🔒 MongoDB connection closed cleanly.');
+          process.exit(0);
+        } catch (err) {
+          console.error('Error closing MongoDB connection:', err);
+          process.exit(1);
+        }
+      });
+
+      // Force shutdown after 10s if connections fail to drain
+      setTimeout(() => {
+        console.error('⚠️ Forcefully terminating server after 10s timeout.');
+        process.exit(1);
+      }, 10000).unref();
+    };
+
+    process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+    process.on('SIGINT', () => handleShutdown('SIGINT'));
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);

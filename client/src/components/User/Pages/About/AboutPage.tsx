@@ -107,7 +107,7 @@ export default function AboutPage() {
         <Link
           to="/visit-us"
           onClick={() => window.scrollTo(0, 0)}
-          className="inline-block bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase px-10 py-4 md:px-12 md:py-4 hover:bg-[#3B0A14] transition-colors shadow-md"
+          className="btn-wave-gold inline-block bg-[#4A0E1B] text-[#F3E9D8] font-jost text-[11px] md:text-xs tracking-[0.2em] uppercase px-10 py-4 md:px-12 md:py-4 shadow-md font-semibold cursor-pointer"
         >
           VISIT THE BOUTIQUE
         </Link>

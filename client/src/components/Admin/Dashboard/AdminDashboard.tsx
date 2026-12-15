@@ -144,6 +144,7 @@ export default function AdminDashboard() {
   }, [admin]);
 
   const handleLogout = () => {
+    fetch(`${API_URL}/users/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     localStorage.removeItem(ADMIN_TOKEN_KEY);
     localStorage.removeItem(ADMIN_USER_KEY);
     navigate("/admin-loginxyz", { replace: true });

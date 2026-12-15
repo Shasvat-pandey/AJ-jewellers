@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FaInstagram,
   FaFacebookF,
-  FaYoutube,
-  FaPinterestP,
   FaWhatsapp,
 } from "react-icons/fa";
 import {
@@ -16,13 +14,17 @@ import {
   ShieldCheck,
   Headphones,
   ArrowRight,
+  Loader2,
+  CheckCircle2,
+  Sparkles,
 } from "lucide-react";
-import logo from "../../assets/logo.png"; // Adjust the path as necessary
+import logo from "../../assets/logo.png";
+import { useToast } from "./context/ToastContext";
+import { useAuth } from "./context/AuthContext";
+import { API_URL } from "../../utils/api";
 
 const INSTAGRAM_URL = "https://www.instagram.com/anshjewellers05";
 const FACEBOOK_URL = "https://facebook.com/ajjewellers";
-const YOUTUBE_URL = "https://youtube.com";
-const PINTEREST_URL = "https://pinterest.com";
 const WHATSAPP_NUMBER = "919876543210";
 const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
 
@@ -59,6 +61,21 @@ const aboutLinks = [
 export default function Footer() {
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
 
+  // --- Newsletter State ---
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [newsletterMsg, setNewsletterMsg] = useState("");
+
+  const { showToast } = useToast();
+  const { user } = useAuth();
+
+  // If user is logged in and hasn't manually typed an email, pre-fill with their registered email
+  useEffect(() => {
+    if (user?.email && !newsletterEmail && newsletterStatus === "idle") {
+      setNewsletterEmail(user.email);
+    }
+  }, [user?.email]);
+
   const toggleAccordion = (section: string) => {
     setOpenAccordion(openAccordion === section ? null : section);
   };
@@ -67,13 +84,74 @@ export default function Footer() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = newsletterEmail.trim().toLowerCase();
+
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setNewsletterStatus("error");
+      setNewsletterMsg("Please enter a valid email address.");
+      showToast("Please enter a valid email address.", "error");
+      return;
+    }
+
+    try {
+      setNewsletterStatus("loading");
+      setNewsletterMsg("");
+
+      // 1. Gather recent local search and browse history tokens
+      let searchHistory: string[] = [];
+      try {
+        const storedHistory = localStorage.getItem("aj_search_history");
+        if (storedHistory) {
+          searchHistory = JSON.parse(storedHistory);
+        }
+      } catch (err) {
+        console.warn("Could not read local search history:", err);
+      }
+
+      // 2. Dispatch to backend newsletter service
+      const res = await fetch(`${API_URL}/newsletter/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleanEmail,
+          name: user?.name || "",
+          searchHistory,
+        }),
+        credentials: "include",
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        setNewsletterStatus("success");
+        setNewsletterMsg(
+          " Look at your inbox! We've sent handpicked heirloom suggestions matching your taste."
+        );
+        showToast(
+          "Subscribed! Curated suggestions have been sent to your email.",
+          "success"
+        );
+        setNewsletterEmail("");
+      } else {
+        setNewsletterStatus("error");
+        setNewsletterMsg(data.message || "Failed to subscribe. Please try again.");
+        showToast(data.message || "Subscription failed", "error");
+      }
+    } catch (err) {
+      console.error("Newsletter subscription error:", err);
+      setNewsletterStatus("error");
+      setNewsletterMsg("Could not connect to service. Please try again later.");
+      showToast("Could not subscribe. Please check connection.", "error");
+    }
+  };
+
   const renderSocialLinks = () => (
     <div className="flex items-center gap-3 mt-6">
       {[
         { Icon: FaInstagram, url: INSTAGRAM_URL, label: "Instagram" },
         { Icon: FaFacebookF, url: FACEBOOK_URL, label: "Facebook" },
-        { Icon: FaYoutube, url: YOUTUBE_URL, label: "YouTube" },
-        { Icon: FaPinterestP, url: PINTEREST_URL, label: "Pinterest" },
         { Icon: FaWhatsapp, url: WHATSAPP_URL, label: "WhatsApp" },
       ].map(({ Icon, url, label }) => (
         <a
@@ -96,28 +174,60 @@ export default function Footer() {
         JOIN OUR NEWSLETTER
       </h4>
       <p className="font-jost text-[13px] text-[#F3E9D8]/80 mb-4">
-        Get exclusive offers, new arrivals and more.
+        Receive personal heirloom suggestions based on what you love & exclusive privileges.
       </p>
+
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          // API implementation for newsletter here
-        }}
-        className="relative flex items-center w-full mb-8"
+        onSubmit={handleNewsletterSubmit}
+        className="relative flex items-center w-full mb-3"
       >
         <input
           type="email"
           placeholder="Enter your email address"
+          value={newsletterEmail}
+          onChange={(e) => {
+            setNewsletterEmail(e.target.value);
+            if (newsletterStatus === "error") setNewsletterStatus("idle");
+          }}
+          disabled={newsletterStatus === "loading"}
           required
-          className="w-full bg-transparent border border-[#C9A24B]/30 rounded-full py-2.5 pl-4 pr-12 text-sm text-[#F3E9D8] placeholder-[#F3E9D8]/50 focus:outline-none focus:border-[#C9A24B] transition-colors font-jost"
+          className="w-full bg-[#140509]/50 border border-[#C9A24B]/35 rounded-full py-2.5 pl-4 pr-12 text-sm text-[#F3E9D8] placeholder-[#F3E9D8]/50 focus:outline-none focus:border-[#D4AF37] transition-all font-jost disabled:opacity-60"
         />
         <button
           type="submit"
-          className="absolute right-1.5 p-1.5 bg-[#C9A24B] text-[#2A0A10] rounded-full hover:bg-[#EAE3D5] transition-colors"
+          disabled={newsletterStatus === "loading"}
+          aria-label="Subscribe to newsletter"
+          className="absolute right-1.5 p-1.5 bg-[#C9A24B] text-[#2A0A10] rounded-full hover:bg-[#EAE3D5] transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center shadow-sm"
         >
-          <ArrowRight size={16} />
+          {newsletterStatus === "loading" ? (
+            <Loader2 size={16} className="animate-spin text-[#2A0A10]" />
+          ) : newsletterStatus === "success" ? (
+            <CheckCircle2 size={16} className="text-[#2A0A10]" />
+          ) : (
+            <ArrowRight size={16} />
+          )}
         </button>
       </form>
+
+      {/* Inline Feedback States */}
+      {newsletterStatus === "success" && (
+        <div className="flex items-start gap-2 mb-6 text-xs text-[#D4AF37] font-jost bg-[#C9A24B]/10 border border-[#C9A24B]/30 px-3.5 py-2.5 rounded-lg animate-fade-in leading-relaxed">
+          <Sparkles size={14} className="shrink-0 text-[#D4AF37] mt-0.5" />
+          <span>{newsletterMsg}</span>
+        </div>
+      )}
+
+      {newsletterStatus === "error" && (
+        <div className="mb-6 text-xs text-rose-300 font-jost bg-rose-950/30 border border-rose-800/40 px-3.5 py-2 rounded-lg leading-relaxed">
+          {newsletterMsg}
+        </div>
+      )}
+
+      {newsletterStatus !== "success" && newsletterStatus !== "error" && (
+        <p className="font-jost text-[11px] text-[#F3E9D8]/60 mb-6 tracking-wide">
+          Handcrafted suggestions sent directly to your inbox based on your search history.
+        </p>
+      )}
 
       <div className="grid grid-cols-3 gap-4 border-t border-[#C9A24B]/20 pt-6">
         <div className="flex flex-col items-start lg:items-center text-left lg:text-center gap-2">
@@ -151,7 +261,7 @@ export default function Footer() {
   return (
     <footer className="bg-[#2A0A10] text-[#F3E9D8] pt-12 lg:pt-16 pb-6 px-6 lg:px-12">
       <div className="max-w-[1400px] mx-auto">
-        
+
         {/* ========================================================= */}
         {/* DESKTOP VIEW (>= 1024px lg)                               */}
         {/* ========================================================= */}
@@ -279,11 +389,10 @@ export default function Footer() {
                   )}
                 </button>
                 <div
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                    openAccordion === section.title
-                      ? "max-h-[500px] opacity-100 mb-4"
-                      : "max-h-0 opacity-0"
-                  }`}
+                  className={`overflow-hidden transition-all duration-300 ease-in-out ${openAccordion === section.title
+                    ? "max-h-[500px] opacity-100 mb-4"
+                    : "max-h-0 opacity-0"
+                    }`}
                 >
                   <ul className="space-y-3 pt-2">
                     {section.links.map((link) => (
@@ -311,7 +420,7 @@ export default function Footer() {
         {/* BOTTOM BAR (All Views)                                    */}
         {/* ========================================================= */}
         <div className="flex flex-col lg:flex-row justify-between items-center gap-6 lg:gap-0">
-          
+
           {/* Payment Icons */}
           {/* Supported Payment Methods */}
           <div className="flex flex-wrap items-center gap-2 text-[#F3E9D8]/60 w-full lg:w-auto justify-center lg:justify-start">

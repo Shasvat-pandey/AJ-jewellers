@@ -232,6 +232,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(USER_KEY, JSON.stringify(userData));
         setUser(userData);
 
+        // Sync search history with newsletter recommendations on login
+        try {
+          const localHistory = JSON.parse(localStorage.getItem("aj_search_history") || "[]");
+          if (userData.email) {
+            fetch(`${API_URL}/newsletter/sync-activity`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: userData.email,
+                name: userData.name,
+                searchHistory: localHistory,
+                triggerEmail: true,
+              }),
+              credentials: 'include'
+            }).catch(() => {});
+          }
+        } catch (syncErr) {
+          console.warn("Could not sync search history on login:", syncErr);
+        }
+
         // Trigger pending action if any and close modal
         handleAuthSuccess();
 
@@ -278,6 +298,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(USER_KEY, JSON.stringify(userData));
         setUser(userData);
 
+        // Sync search history with newsletter recommendations on signup
+        try {
+          const localHistory = JSON.parse(localStorage.getItem("aj_search_history") || "[]");
+          if (userData.email) {
+            fetch(`${API_URL}/newsletter/subscribe`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: userData.email,
+                name: userData.name,
+                searchHistory: localHistory,
+              }),
+              credentials: 'include'
+            }).catch(() => {});
+          }
+        } catch (syncErr) {
+          console.warn("Could not subscribe on signup:", syncErr);
+        }
+
         // Trigger pending action if any and close modal
         handleAuthSuccess();
 
@@ -302,6 +341,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    fetch(`${API_URL}/users/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setUser(null);

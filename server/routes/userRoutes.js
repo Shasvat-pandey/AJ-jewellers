@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const bcrypt = require('bcryptjs');
@@ -302,7 +303,31 @@ router.put('/:id', protect, async (req, res) => {
     // Permitted user fields
     if (req.body.name) user.name = req.body.name.trim();
     if (req.body.phone) user.phone = req.body.phone.trim();
-    if (req.body.address !== undefined) user.address = req.body.address;
+    if (req.body.address !== undefined) {
+      user.address = req.body.address ? req.body.address.trim() : "";
+      if (user.address) {
+        if (!Array.isArray(user.addresses) || user.addresses.length === 0) {
+          user.addresses = [{
+            _id: new mongoose.Types.ObjectId().toString(),
+            tag: "Home",
+            isDefault: true,
+            name: user.name,
+            phone: user.phone,
+            addressLine: user.address,
+            city: user.city || req.body.city || "",
+            state: user.state || req.body.state || "",
+            pincode: user.pincode || req.body.pincode || ""
+          }];
+        } else {
+          const defaultIdx = user.addresses.findIndex(a => a.isDefault);
+          const idxToUpdate = defaultIdx !== -1 ? defaultIdx : 0;
+          user.addresses[idxToUpdate].addressLine = user.address;
+          if (req.body.city !== undefined) user.addresses[idxToUpdate].city = req.body.city;
+          if (req.body.state !== undefined) user.addresses[idxToUpdate].state = req.body.state;
+          if (req.body.pincode !== undefined) user.addresses[idxToUpdate].pincode = req.body.pincode;
+        }
+      }
+    }
     if (req.body.city !== undefined) user.city = req.body.city;
     if (req.body.state !== undefined) user.state = req.body.state;
     if (req.body.pincode !== undefined) user.pincode = req.body.pincode;
@@ -315,6 +340,15 @@ router.put('/:id', protect, async (req, res) => {
         ...addr,
         _id: addr._id || new mongoose.Types.ObjectId().toString()
       }));
+
+      // Synchronize top-level address with default or primary address if not explicitly passed
+      const defaultAddr = user.addresses.find(a => a.isDefault) || user.addresses[0];
+      if (defaultAddr && req.body.address === undefined) {
+        user.address = defaultAddr.addressLine || user.address;
+        user.city = defaultAddr.city || user.city;
+        user.state = defaultAddr.state || user.state;
+        user.pincode = defaultAddr.pincode || user.pincode;
+      }
     }
 
     if (req.body.notifications && typeof req.body.notifications === 'object') {
