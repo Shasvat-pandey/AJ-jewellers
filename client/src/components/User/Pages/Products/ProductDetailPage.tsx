@@ -235,7 +235,7 @@ export default function ProductDetailPage() {
 
         {/* --- LEFT: MEDIA GALLERY --- */}
         <div className="lg:col-span-5 flex flex-col gap-4 md:gap-5">
-          <ProductGallery images={product.images} videoUrl={product.videoUrl} productName={product.name} />
+          <ProductGallery images={product.images} videoUrl={product.videoUrl} videoUrls={product.videoUrls} productName={product.name} />
         </div>
 
         {/* --- RIGHT: PRODUCT DETAILS --- */}

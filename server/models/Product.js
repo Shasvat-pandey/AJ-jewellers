@@ -42,7 +42,8 @@ const productSchema = new mongoose.Schema({
       size: { type: Number, default: null },
     },
   ],
-  videoUrl: { type: String, default: "" }, 
+  videoUrl: { type: String, default: "" },
+  videoUrls: { type: [String], default: [] },
 }, { timestamps: true });
 
 // Auto-sync global stock from variants

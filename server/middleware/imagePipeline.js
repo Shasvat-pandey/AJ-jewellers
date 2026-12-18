@@ -51,10 +51,10 @@ async function imagePipeline(req, res, next) {
       req.processedImages.push(obj);
     }
 
-    // Videos: strict re-check + safe write (never executable, never original name)
+    // Videos: strict re-check + safe write for all uploaded videos (max 2)
+    req.processedVideoUrls = [];
     req.processedVideoUrl = '';
-    if (videos.length > 0) {
-      const v = videos[0];
+    for (const v of videos) {
       if (!ALLOWED_VIDEO_MIME.has(v.mimetype) || v.buffer.length > MAX_VIDEO_BYTES) {
         const e = new Error('Rejected video: accepted MP4/WebM up to 50 MB.');
         e.statusCode = 400;
@@ -74,9 +74,11 @@ async function imagePipeline(req, res, next) {
       const name = `prod-${Date.now()}-${crypto.randomBytes(6).toString('hex')}-video${ext}`;
       if (!fs.existsSync(PRODUCTS_DIR)) fs.mkdirSync(PRODUCTS_DIR, { recursive: true });
       await fs.promises.writeFile(path.join(PRODUCTS_DIR, name), v.buffer);
-      req.processedVideoUrl = `/uploads/products/${name}`;
-      written.push({ original: req.processedVideoUrl });
+      const publicUrl = `/uploads/products/${name}`;
+      req.processedVideoUrls.push(publicUrl);
+      written.push({ original: publicUrl });
     }
+    req.processedVideoUrl = req.processedVideoUrls[0] || '';
 
     // Drop raw buffers ASAP (memory)
     req.files = undefined;

@@ -187,13 +187,12 @@ function deleteImageVariants(img) {
       // Only ever delete inside our own uploads dir (path traversal guard)
       const rel = String(url).replace(/^\/+/, '');
       if (!rel.startsWith('uploads/')) return null;
-      return path.join(__dirname, '..', rel);
+      return path.join(BASE_UPLOADS_DIR, rel.slice('uploads/'.length));
     })
     .filter(Boolean);
   for (const f of files) {
-    const uploadsRoot = path.join(__dirname, '..', 'uploads');
     const resolved = path.resolve(f);
-    if (!resolved.startsWith(path.resolve(uploadsRoot))) continue;
+    if (!resolved.startsWith(path.resolve(BASE_UPLOADS_DIR))) continue;
     fs.promises.unlink(resolved).catch(() => {});
   }
 }

@@ -30,10 +30,30 @@ router.put('/', protect, admin, validate(settingsSchema), async (req, res) => {
     let settings = await StoreSettings.findOne();
     
     if (settings) {
-      // Update all three sections
-      settings.marketRates = req.body.marketRates || settings.marketRates;
-      settings.businessInfo = req.body.businessInfo || settings.businessInfo;
-      settings.notifications = req.body.notifications || settings.notifications;
+      // Merge updates cleanly so omitted subfields (e.g. gstin, logo, bankDetails, lockDurationMinutes) are preserved
+      if (req.body.marketRates) {
+        settings.marketRates = {
+          ...(settings.marketRates?.toObject ? settings.marketRates.toObject() : settings.marketRates),
+          ...req.body.marketRates
+        };
+      }
+      if (req.body.businessInfo) {
+        const currentBiz = settings.businessInfo?.toObject ? settings.businessInfo.toObject() : (settings.businessInfo || {});
+        settings.businessInfo = {
+          ...currentBiz,
+          ...req.body.businessInfo,
+          bankDetails: {
+            ...(currentBiz.bankDetails || {}),
+            ...(req.body.businessInfo.bankDetails || {})
+          }
+        };
+      }
+      if (req.body.notifications) {
+        settings.notifications = {
+          ...(settings.notifications?.toObject ? settings.notifications.toObject() : settings.notifications),
+          ...req.body.notifications
+        };
+      }
       
       const updatedSettings = await settings.save();
       res.status(200).json({ success: true, data: updatedSettings });

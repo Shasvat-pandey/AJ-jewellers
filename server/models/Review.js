@@ -17,4 +17,7 @@ const reviewSchema = new mongoose.Schema({
   status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' }
 }, { timestamps: true });
 
+reviewSchema.index({ product: 1, status: 1 });
+reviewSchema.index({ product: 1, user: 1 });
+
 module.exports = mongoose.model('Review', reviewSchema);

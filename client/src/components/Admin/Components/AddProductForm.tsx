@@ -71,7 +71,11 @@ export default function AddProductForm({
 
   const [videoFiles, setVideoFiles] = useState<File[]>([]);
   const [videoPreviews, setVideoPreviews] = useState<string[]>(
-    initialData?.videoUrl ? [getImageUrl(initialData.videoUrl)] : [] // Handling existing single video for now
+    Array.isArray(initialData?.videoUrls) && initialData.videoUrls.length > 0
+      ? initialData.videoUrls.map((v: string) => getImageUrl(v))
+      : initialData?.videoUrl
+        ? [getImageUrl(initialData.videoUrl)]
+        : []
   );
 
   const [isDragging, setIsDragging] = useState(false);

@@ -32,6 +32,11 @@ const normalizeProduct = (p) => {
   const obj = typeof p.toObject === 'function' ? p.toObject() : { ...p };
   const alt = obj.name ? `${obj.name} product image` : 'Product image';
   obj.images = (obj.images || []).map((img) => normalizeImageEntry(img, alt)).filter(Boolean);
+  const vids = Array.isArray(obj.videoUrls) && obj.videoUrls.length > 0
+    ? obj.videoUrls.filter(Boolean)
+    : (obj.videoUrl ? [obj.videoUrl] : []);
+  obj.videoUrls = vids;
+  obj.videoUrl = vids[0] || '';
   return obj;
 };
 
@@ -66,7 +71,11 @@ router.post(
 
       productData.images = req.processedImages || [];
 
-      if (req.processedVideoUrl) {
+      if (req.processedVideoUrls && req.processedVideoUrls.length > 0) {
+        productData.videoUrls = req.processedVideoUrls;
+        productData.videoUrl = req.processedVideoUrls[0];
+      } else if (req.processedVideoUrl) {
+        productData.videoUrls = [req.processedVideoUrl];
         productData.videoUrl = req.processedVideoUrl;
       }
 
@@ -76,6 +85,7 @@ router.post(
       res.status(201).json({ success: true, data: normalizeProduct(savedProduct) });
     } catch (error) {
       for (const img of req.processedImages || []) deleteImageVariants(img);
+      for (const vid of req.processedVideoUrls || []) deleteImageVariants({ original: vid });
       console.error('Error saving product:', error.message);
       res.status(400).json({ success: false, message: error.message });
     }
@@ -217,7 +227,16 @@ router.put(
         productData.images = old;
       }
 
-      if (req.processedVideoUrl) {
+      if (req.processedVideoUrls && req.processedVideoUrls.length > 0) {
+        const oldVideos = Array.isArray(existing.videoUrls) && existing.videoUrls.length > 0
+          ? existing.videoUrls
+          : (existing.videoUrl ? [existing.videoUrl] : []);
+        for (const vid of oldVideos) deleteImageVariants({ original: vid });
+        productData.videoUrls = req.processedVideoUrls;
+        productData.videoUrl = req.processedVideoUrls[0];
+      } else if (req.processedVideoUrl) {
+        if (existing.videoUrl) deleteImageVariants({ original: existing.videoUrl });
+        productData.videoUrls = [req.processedVideoUrl];
         productData.videoUrl = req.processedVideoUrl;
       }
 
@@ -239,6 +258,7 @@ router.put(
       res.status(200).json({ success: true, data: normalizeProduct(updatedProduct) });
     } catch (error) {
       for (const img of req.processedImages || []) deleteImageVariants(img);
+      for (const vid of req.processedVideoUrls || []) deleteImageVariants({ original: vid });
       console.error('Error updating product:', error.message);
       res.status(400).json({ success: false, message: error.message });
     }
@@ -246,7 +266,7 @@ router.put(
 );
 
 // @route   DELETE /api/products/:id
-// @desc    Delete a product by its ID (plus its stored image files)
+// @desc    Delete a product by its ID (plus its stored image and video files)
 router.delete('/:id', protect, admin, async (req, res) => {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
@@ -257,6 +277,12 @@ router.delete('/:id', protect, admin, async (req, res) => {
 
     for (const img of product.images || []) {
       deleteImageVariants(img && img.toObject ? img.toObject() : img);
+    }
+    const videosToDelete = Array.isArray(product.videoUrls) && product.videoUrls.length > 0
+      ? product.videoUrls
+      : (product.videoUrl ? [product.videoUrl] : []);
+    for (const vid of videosToDelete) {
+      deleteImageVariants({ original: vid });
     }
 
     res.status(200).json({ success: true, message: 'Product successfully deleted' });

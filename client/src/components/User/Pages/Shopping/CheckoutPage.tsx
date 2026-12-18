@@ -231,8 +231,9 @@ export default function CheckoutPage() {
     fetch(`${API_URL}/settings`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
-        if (data.success && data.data?.bankDetails) {
-          setBankDetails(prev => ({ ...prev, ...data.data.bankDetails }));
+        const serverBankDetails = data.data?.businessInfo?.bankDetails || data.data?.bankDetails;
+        if (data.success && serverBankDetails) {
+          setBankDetails(prev => ({ ...prev, ...serverBankDetails }));
         }
       })
       .catch(() => { });
@@ -402,7 +403,7 @@ export default function CheckoutPage() {
 
         showToast("Order placed successfully! Initial status: Pending Verification.", "success");
         const orderRef = `AJ-${data.data._id.toString().slice(-6).toUpperCase()}`;
-        navigate("/order-confirmed", {
+        navigate(`/order-confirmed?orderId=${encodeURIComponent(data.data._id)}`, {
           state: {
             orderId: data.data._id,
             orderRef,

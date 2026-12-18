@@ -56,27 +56,40 @@ export default function OrderConfirmedPage() {
 
   useEffect(() => {
     const fetchOrder = async () => {
-      // Get order ID from navigate state
       const state = location.state as { orderId?: string; orderRef?: string } | undefined;
-      
-      if (!state?.orderId) {
-        setError("No order information found. Please check your email for the order reference.");
-        setIsLoading(false);
-        return;
-      }
+      const searchParams = new URLSearchParams(location.search);
+      const targetOrderId = state?.orderId || searchParams.get("orderId");
 
       try {
         const token = getAuthToken();
-        const response = await fetch(`${API_URL}/orders/${state.orderId}`, {
-          credentials: 'include',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        });
-        const data = await response.json();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-        if (data.success && data.data) {
-          setOrder(data.data);
+        if (targetOrderId) {
+          const response = await fetch(`${API_URL}/orders/${targetOrderId}`, {
+            credentials: 'include',
+            headers
+          });
+          const data = await response.json();
+
+          if (data.success && data.data) {
+            setOrder(data.data);
+          } else {
+            setError(data.message || "Order not found. Please contact support with your reference number.");
+          }
+        } else if (token) {
+          // Fallback on refresh/direct visit without state/query: fetch customer's latest order
+          const response = await fetch(`${API_URL}/orders`, {
+            credentials: 'include',
+            headers
+          });
+          const data = await response.json();
+          if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+            setOrder(data.data[0]);
+          } else {
+            setError("No order information found. Please check your email for the order reference.");
+          }
         } else {
-          setError("Order not found. Please contact support with your reference number.");
+          setError("No order information found. Please check your email for the order reference.");
         }
       } catch (err) {
         console.error("Failed to fetch order:", err);

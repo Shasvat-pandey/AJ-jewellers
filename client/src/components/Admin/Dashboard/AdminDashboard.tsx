@@ -21,6 +21,7 @@ import {
   Calendar
 } from "lucide-react";
 import { API_URL, getAdminToken, getAuthToken, ADMIN_TOKEN_KEY, ADMIN_USER_KEY } from "../../../utils/api";
+import { useToast } from "../../Common/context/ToastContext";
 
 // IMPORT YOUR COMPONENTS
 import InventoryView from "../Components/InventoryView";
@@ -32,6 +33,7 @@ import ReviewsView from "../Components/ReviewsView";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [admin, setAdmin] = useState<any>(() => {
     try {
       const stored = localStorage.getItem(ADMIN_USER_KEY);
@@ -151,6 +153,9 @@ export default function AdminDashboard() {
   };
 
   const updatePaymentStatus = async (id: string, newPaymentStatus: string) => {
+    const previousOrders = recentOrders;
+    const previousSelectedOrder = selectedOrder;
+
     setRecentOrders((prev) =>
       prev.map((order) =>
         order._id === id
@@ -173,7 +178,7 @@ export default function AdminDashboard() {
 
     try {
       const token = getAuthToken();
-      await fetch(`${API_URL}/orders/${id}/payment-status`, {
+      const response = await fetch(`${API_URL}/orders/${id}/payment-status`, {
         credentials: "include",
         method: "PUT",
         headers: {
@@ -182,8 +187,27 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify({ paymentStatus: newPaymentStatus }),
       });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        setRecentOrders(previousOrders);
+        setSelectedOrder(previousSelectedOrder);
+        showToast(data.message || "Failed to update payment status.", "error");
+        return;
+      }
+
+      if (data.data) {
+        setRecentOrders((prev) => prev.map((order) => (order._id === id ? data.data : order)));
+        if (selectedOrder && selectedOrder._id === id) {
+          setSelectedOrder(data.data);
+        }
+      }
+      showToast(`Payment status updated to ${newPaymentStatus}.`, "success");
     } catch (error) {
       console.error("Error updating payment status:", error);
+      setRecentOrders(previousOrders);
+      setSelectedOrder(previousSelectedOrder);
+      showToast("Network error while updating payment status.", "error");
     }
   };
 

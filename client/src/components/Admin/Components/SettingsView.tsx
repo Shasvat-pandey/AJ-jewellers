@@ -14,14 +14,22 @@ export default function SettingsView() {
     rate22k: "6830",
     rate18k: "5580",
     silver: "92",       
-    diamond: "45000",   
+    diamond: "45000",
+    lockDurationMinutes: "15",
     lastUpdated: "Fetching..."
   });
 
   const [businessInfo, setBusinessInfo] = useState({
     email: "",
     phone: "",
-    address: ""
+    address: "",
+    bankDetails: {
+      accountName: "",
+      accountNumber: "",
+      bankName: "",
+      ifscCode: "",
+      upiId: ""
+    }
   });
 
   const [notifications, setNotifications] = useState({
@@ -51,10 +59,23 @@ export default function SettingsView() {
             rate18k: settings.marketRates.rate18k.toString(),
             silver: settings.marketRates.silver.toString(),
             diamond: settings.marketRates.diamond.toString(),
+            lockDurationMinutes: (settings.marketRates.lockDurationMinutes ?? 15).toString(),
             lastUpdated: formattedDate
           });
 
-          setBusinessInfo(settings.businessInfo);
+          setBusinessInfo({
+            ...settings.businessInfo,
+            email: settings.businessInfo?.email || "",
+            phone: settings.businessInfo?.phone || "",
+            address: settings.businessInfo?.address || "",
+            bankDetails: {
+              accountName: settings.businessInfo?.bankDetails?.accountName || "",
+              accountNumber: settings.businessInfo?.bankDetails?.accountNumber || "",
+              bankName: settings.businessInfo?.bankDetails?.bankName || "",
+              ifscCode: settings.businessInfo?.bankDetails?.ifscCode || "",
+              upiId: settings.businessInfo?.bankDetails?.upiId || ""
+            }
+          });
           setNotifications(settings.notifications);
         }
       } catch (error) {
@@ -80,7 +101,8 @@ export default function SettingsView() {
         rate22k: Number(marketRates.rate22k),
         rate18k: Number(marketRates.rate18k),
         silver: Number(marketRates.silver),
-        diamond: Number(marketRates.diamond)
+        diamond: Number(marketRates.diamond),
+        lockDurationMinutes: Math.max(1, Number(marketRates.lockDurationMinutes) || 15)
       },
       businessInfo,
       notifications
@@ -258,6 +280,17 @@ export default function SettingsView() {
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="block font-jost text-[11px] tracking-[0.15em] text-[#7A6A5C] uppercase mb-2">Rate Lock (Minutes)</label>
+                <input 
+                  type="number"
+                  min={1}
+                  value={marketRates.lockDurationMinutes}
+                  onChange={(e) => setMarketRates({...marketRates, lockDurationMinutes: e.target.value})}
+                  className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 px-4 py-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost rounded-sm" 
+                />
+              </div>
             </div>
             
             <p className="font-jost text-xs text-[#7A6A5C] mt-5 bg-orange-50 p-3 border-l-2 border-orange-300">
@@ -306,6 +339,73 @@ export default function SettingsView() {
                   onChange={(e) => setBusinessInfo({...businessInfo, address: e.target.value})}
                   className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost resize-none rounded-sm" 
                 ></textarea>
+              </div>
+
+              <div className="sm:col-span-2 pt-4 mt-2 border-t border-[#C9A24B]/20">
+                <h3 className="font-cormorant text-xl text-[#4A0E1B] mb-1">Bank &amp; UPI Settlement Details</h3>
+                <p className="font-jost text-[10px] sm:text-xs text-[#7A6A5C] mb-4">Displayed to customers selecting Bank Transfer / UPI at checkout.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-jost text-[11px] tracking-[0.15em] text-[#7A6A5C] uppercase mb-2">Account Name</label>
+                    <input
+                      type="text"
+                      value={businessInfo.bankDetails.accountName}
+                      onChange={(e) => setBusinessInfo({
+                        ...businessInfo,
+                        bankDetails: { ...businessInfo.bankDetails, accountName: e.target.value }
+                      })}
+                      className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost rounded-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-jost text-[11px] tracking-[0.15em] text-[#7A6A5C] uppercase mb-2">Bank Name</label>
+                    <input
+                      type="text"
+                      value={businessInfo.bankDetails.bankName}
+                      onChange={(e) => setBusinessInfo({
+                        ...businessInfo,
+                        bankDetails: { ...businessInfo.bankDetails, bankName: e.target.value }
+                      })}
+                      className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost rounded-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-jost text-[11px] tracking-[0.15em] text-[#7A6A5C] uppercase mb-2">Account Number</label>
+                    <input
+                      type="text"
+                      value={businessInfo.bankDetails.accountNumber}
+                      onChange={(e) => setBusinessInfo({
+                        ...businessInfo,
+                        bankDetails: { ...businessInfo.bankDetails, accountNumber: e.target.value }
+                      })}
+                      className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost rounded-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-jost text-[11px] tracking-[0.15em] text-[#7A6A5C] uppercase mb-2">IFSC Code</label>
+                    <input
+                      type="text"
+                      value={businessInfo.bankDetails.ifscCode}
+                      onChange={(e) => setBusinessInfo({
+                        ...businessInfo,
+                        bankDetails: { ...businessInfo.bankDetails, ifscCode: e.target.value }
+                      })}
+                      className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost rounded-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-jost text-[11px] tracking-[0.15em] text-[#7A6A5C] uppercase mb-2">UPI ID</label>
+                    <input
+                      type="text"
+                      value={businessInfo.bankDetails.upiId}
+                      onChange={(e) => setBusinessInfo({
+                        ...businessInfo,
+                        bankDetails: { ...businessInfo.bankDetails, upiId: e.target.value }
+                      })}
+                      className="w-full bg-[#FDFBF4] border border-[#C9A24B]/40 p-3 outline-none focus:border-[#C9A24B] text-[#4A0E1B] font-jost rounded-sm"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </section>

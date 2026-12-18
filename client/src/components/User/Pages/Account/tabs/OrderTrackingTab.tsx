@@ -52,11 +52,20 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
     }).format(amount);
   };
 
-  // Provide high-fidelity demo order if user has no orders yet
+  const formatDateTime = (dateStr?: string | Date | null, fallback = "Pending") => {
+    if (!dateStr) return fallback;
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return fallback;
+    return `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}\n${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+  };
+
+  // Provide demo preview order only when user has no real orders yet
+  const isDemoOrder = !selectedOrder && orders.length === 0;
   const activeOrder = selectedOrder || (orders.length > 0 ? orders[0] : {
     _id: "661f001234567890abcdef01",
     orderIdDisplay: "AJ20250478",
     createdAt: "2025-04-15T11:24:00.000Z",
+    placedAt: "2025-04-15T11:24:00.000Z",
     orderStatus: "Processing",
     paymentStatus: "Pending",
     paymentMethod: "Bank Transfer (UPI/IMPS/NEFT)",
@@ -66,6 +75,10 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
     city: user.city || "Bengaluru",
     state: user.state || "Karnataka",
     pincode: user.pincode || "560001",
+    subtotalAmount: 66505,
+    taxAmount: 1995,
+    shippingFee: 150,
+    totalAmount: 68650,
     items: [
       {
         product: "6ad90aa0b06f728e321519a2",
@@ -75,46 +88,48 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
         quantity: 1,
         price: 68500
       }
-    ],
-    pricingSummary: {
-      subtotal: 58000,
-      makingCharges: 8500,
-      gst: 1995,
-      shipping: 150,
-      total: 68645
-    }
+    ]
   });
 
   const orderShortId = activeOrder.orderIdDisplay || `AJ-${activeOrder._id.slice(-6).toUpperCase()}`;
+  const isCancelled = activeOrder.orderStatus === "Cancelled";
 
-  // 6 Stepper Milestones
-  const currentStep = 
-    activeOrder.orderStatus === "Delivered" ? 6 :
-    activeOrder.orderStatus === "Shipped" ? 4 :
-    activeOrder.orderStatus === "Processing" ? 3 :
-    activeOrder.paymentStatus === "Paid" ? 3 : 2;
+  // 5 Real Backend-Backed Milestones
+  const currentStep = isCancelled
+    ? 1
+    : activeOrder.orderStatus === "Delivered"
+      ? 5
+      : activeOrder.orderStatus === "Shipped"
+        ? 4
+        : activeOrder.orderStatus === "Processing"
+          ? 3
+          : activeOrder.paymentStatus === "Paid"
+            ? 2
+            : 1;
 
   const steps = [
     {
       num: 1,
       title: "Order Placed",
-      time: "15 Apr 2025\n11:24 AM",
+      time: formatDateTime(activeOrder.placedAt || activeOrder.createdAt, "Recorded"),
       icon: CheckCircle2,
-      isCompleted: currentStep >= 1,
-      isCurrent: currentStep === 1,
+      isCompleted: currentStep >= 1 && !isCancelled,
+      isCurrent: currentStep === 1 && !isCancelled,
     },
     {
       num: 2,
-      title: "Payment Pending",
-      time: "15 Apr 2025\n11:25 AM",
+      title: activeOrder.paymentStatus === "Paid" ? "Payment Verified" : `Payment ${activeOrder.paymentStatus || "Pending"}`,
+      time: activeOrder.paymentStatus === "Paid"
+        ? formatDateTime(activeOrder.paidAt || activeOrder.verifiedAt, "Verified")
+        : (activeOrder.paymentStatus === "Awaiting Verification" ? "Under review" : "Awaiting payment"),
       icon: CreditCard,
-      isCompleted: currentStep >= 2,
-      isCurrent: currentStep === 2,
+      isCompleted: activeOrder.paymentStatus === "Paid",
+      isCurrent: !isCancelled && activeOrder.paymentStatus !== "Paid" && currentStep === 1,
     },
     {
       num: 3,
       title: "Processing",
-      time: "16 Apr 2025\n09:30 AM",
+      time: formatDateTime(activeOrder.processingAt || (currentStep >= 3 ? activeOrder.createdAt : null), currentStep >= 3 ? "In progress" : "Queued"),
       icon: Package,
       isCompleted: currentStep >= 3,
       isCurrent: currentStep === 3,
@@ -122,26 +137,18 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
     {
       num: 4,
       title: "Shipped",
-      time: "Not yet shipped",
+      time: formatDateTime(activeOrder.shippedAt, "Not yet shipped"),
       icon: Truck,
       isCompleted: currentStep >= 4,
       isCurrent: currentStep === 4,
     },
     {
       num: 5,
-      title: "Out for Delivery",
-      time: "Not yet dispatched",
-      icon: MapPin,
+      title: "Delivered",
+      time: formatDateTime(activeOrder.deliveredAt, "Awaiting delivery"),
+      icon: Check,
       isCompleted: currentStep >= 5,
       isCurrent: currentStep === 5,
-    },
-    {
-      num: 6,
-      title: "Delivered",
-      time: "Awaiting delivery",
-      icon: Check,
-      isCompleted: currentStep >= 6,
-      isCurrent: currentStep === 6,
     },
   ];
 
@@ -156,11 +163,15 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
     showToast("Downloading tax invoice...", "success");
   };
 
-  const subtotal = activeOrder.pricingSummary?.subtotal || 58000;
-  const makingCharges = activeOrder.pricingSummary?.makingCharges || 8500;
-  const gst = activeOrder.pricingSummary?.gst || 1995;
-  const shippingFee = activeOrder.pricingSummary?.shipping ?? 150;
-  const grandTotal = activeOrder.pricingSummary?.total || activeOrder.totalAmount || 68645;
+  const grandTotal = Number(activeOrder.totalAmount ?? activeOrder.pricingSummary?.total ?? 0);
+  const shippingFee = Number(activeOrder.shippingFee ?? activeOrder.pricingSummary?.shipping ?? 0);
+  const gst = Number(activeOrder.taxAmount ?? activeOrder.pricingSummary?.gst ?? 0);
+  const subtotal = Number(
+    activeOrder.subtotalAmount ??
+    activeOrder.pricingSummary?.subtotal ??
+    Math.max(0, grandTotal - gst - shippingFee)
+  );
+  const makingCharges = Number(activeOrder.makingCharges ?? activeOrder.pricingSummary?.makingCharges ?? 0);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -208,11 +219,15 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
                   </span>
                 </div>
                 <p className="font-jost text-xs text-[#7A6A5C] mt-1">
-                  Placed on {new Date(activeOrder.createdAt || Date.now()).toLocaleDateString("en-IN", {
+                  Placed on {new Date(activeOrder.placedAt || activeOrder.createdAt || Date.now()).toLocaleDateString("en-IN", {
                     day: "2-digit",
                     month: "short",
                     year: "numeric"
-                  })}, 11:24 AM
+                  })}, {new Date(activeOrder.placedAt || activeOrder.createdAt || Date.now()).toLocaleTimeString("en-IN", {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                  })}
+                  {isDemoOrder && <span className="ml-2 text-[#8C6514] font-medium">(Sample Preview)</span>}
                 </p>
               </div>
 
@@ -272,19 +287,47 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
               </div>
             </div>
 
-            {/* ORDER PREPARATION CALLOUT BANNER */}
-            <div className="mt-6 bg-[#FAF6EE] border border-[#E5D7B7] rounded-xl p-4 sm:p-5 flex items-start gap-4">
+            {/* ORDER STATUS CALLOUT BANNER */}
+            <div className={`mt-6 border rounded-xl p-4 sm:p-5 flex items-start gap-4 ${
+              isCancelled
+                ? "bg-red-50/70 border-red-200"
+                : "bg-[#FAF6EE] border-[#E5D7B7]"
+            }`}>
               <div className="w-10 h-10 rounded-full bg-[#FFF8E7] border border-[#E5D7B7] flex items-center justify-center text-[#4A0E1B] shrink-0">
                 <Truck size={20} />
               </div>
               <div className="flex-1">
-                <h4 className="font-cormorant text-lg font-bold text-[#4A0E1B]">Your order is being prepared</h4>
+                <h4 className="font-cormorant text-lg font-bold text-[#4A0E1B]">
+                  {isCancelled
+                    ? "Order Cancelled"
+                    : activeOrder.orderStatus === "Delivered"
+                      ? "Your heirloom has been delivered"
+                      : activeOrder.orderStatus === "Shipped"
+                        ? "Your order is on the way"
+                        : "Your order is being prepared"}
+                </h4>
                 <p className="font-jost text-xs text-[#7A6A5C] mt-0.5 leading-relaxed">
-                  We're carefully processing your jewellery order and will notify you once it has been shipped.
+                  {isCancelled
+                    ? `Cancelled${activeOrder.cancelledAt ? ` on ${new Date(activeOrder.cancelledAt).toLocaleDateString("en-IN")}` : ""}. Any reserved stock has been released.`
+                    : activeOrder.orderStatus === "Delivered"
+                      ? "Thank you for shopping with AJ Jewellers. You can request a return or resizing below if needed."
+                      : activeOrder.orderStatus === "Shipped"
+                        ? "Your insured parcel has been dispatched and is in transit to your delivery address."
+                        : "We're carefully processing your jewellery order and will notify you once it has been shipped."}
                 </p>
-                <p className="font-jost text-xs font-semibold text-[#8C6514] mt-1.5">
-                  Estimated dispatch: 2–4 business days
-                </p>
+                {!isCancelled && activeOrder.orderStatus !== "Delivered" && (
+                  <p className="font-jost text-xs font-semibold text-[#8C6514] mt-1.5">
+                    Estimated dispatch: 2–4 business days
+                  </p>
+                )}
+                {!isDemoOrder && activeOrder.orderStatus === "Delivered" && (!activeOrder.returnRequest || activeOrder.returnRequest.type === "None") && (
+                  <button
+                    onClick={() => onRequestReturn(activeOrder)}
+                    className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#4A0E1B]/30 text-[#4A0E1B] hover:bg-[#4A0E1B] hover:text-[#FDFBF7] text-xs font-jost font-medium transition-colors cursor-pointer"
+                  >
+                    Request Return / Resizing
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -352,7 +395,7 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
 
                     <div className="text-right sm:self-center shrink-0">
                       <p className="font-cormorant text-2xl font-bold text-[#4A0E1B]">
-                        {formatINR(item.price || 68500)}
+                        {formatINR(Number(item.price ?? 0) * Number(item.quantity || 1))}
                       </p>
                     </div>
                   </div>
@@ -403,15 +446,17 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
 
             <div className="py-4 space-y-3 font-jost text-xs text-[#5A4A3C] border-b border-[#E5D7B7]/50">
               <div className="flex justify-between">
-                <span className="text-[#7A6A5C]">Subtotal ({activeOrder.items?.length || 1} item)</span>
+                <span className="text-[#7A6A5C]">Subtotal ({activeOrder.items?.length || 1} {(activeOrder.items?.length || 1) === 1 ? "item" : "items"})</span>
                 <span className="font-medium text-[#4A0E1B]">{formatINR(subtotal)}</span>
               </div>
+              {makingCharges > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#7A6A5C]">Making Charges</span>
+                  <span className="font-medium text-[#4A0E1B]">{formatINR(makingCharges)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
-                <span className="text-[#7A6A5C]">Making Charges</span>
-                <span className="font-medium text-[#4A0E1B]">{formatINR(makingCharges)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#7A6A5C]">GST (3%)</span>
+                <span className="text-[#7A6A5C]">GST</span>
                 <span className="font-medium text-[#4A0E1B]">{formatINR(gst)}</span>
               </div>
               <div className="flex justify-between">
@@ -449,7 +494,11 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
               </div>
 
               <p className="font-jost text-[11px] text-[#7A6A5C] leading-relaxed pt-1">
-                Your payment is pending. Please transfer the amount using the details provided in your order confirmation email. We will verify your payment once received.
+                {activeOrder.paymentStatus === "Paid"
+                  ? `Payment has been verified and confirmed${activeOrder.paidAt ? ` on ${new Date(activeOrder.paidAt).toLocaleDateString("en-IN")}` : ""}.`
+                  : activeOrder.paymentStatus === "Failed"
+                    ? "Payment could not be verified. Please contact support or retry transfer."
+                    : "Your payment is pending. Please transfer the amount using the details provided in your order confirmation email. We will verify your payment once received."}
               </p>
             </div>
           </div>

@@ -37,7 +37,8 @@ export interface Product {
   description: string;
   status: "In Stock" | "Low Stock" | "Out of Stock";
   images: (string | ProductImage)[]; // Variant objects (new) or legacy URL strings
-  videoUrl?: string; // Optional
+  videoUrl?: string; // Optional primary video
+  videoUrls?: string[]; // Optional multiple videos (up to 2)
   
   createdAt?: string;
   updatedAt?: string;

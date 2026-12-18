@@ -1009,7 +1009,31 @@ router.put('/:id/return-status', protect, admin, async (req, res) => {
 // @desc    Customer submits return/exchange request for an eligible delivered order
 router.post('/:id/return', protect, async (req, res) => {
   try {
-    const { type, reason } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+
+    const rawType = typeof req.body.type === 'string' ? req.body.type.trim().toLowerCase() : '';
+    const typeMap = {
+      return: 'Return',
+      resizing: 'Resizing',
+    };
+    const normalizedType = typeMap[rawType];
+    if (!normalizedType) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid request type. Allowed values: Return, Resizing.'
+      });
+    }
+
+    const cleanReason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    if (cleanReason.length < 3 || cleanReason.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid reason between 3 and 1000 characters.'
+      });
+    }
+
     const userConditions = [
       { userId: req.user._id.toString() },
       { userId: req.user._id },
@@ -1020,12 +1044,33 @@ router.post('/:id/return', protect, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
+    if (order.orderStatus !== 'Delivered') {
+      return res.status(400).json({
+        success: false,
+        message: 'Return or resizing requests can only be submitted for delivered orders.'
+      });
+    }
+
+    const existingReq = order.returnRequest;
+    if (
+      existingReq &&
+      existingReq.type &&
+      existingReq.type !== 'None' &&
+      ['Pending', 'Approved', 'Completed'].includes(existingReq.status)
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: `A ${existingReq.type.toLowerCase()} request (${existingReq.status}) already exists for this order.`
+      });
+    }
+
     order.returnRequest = {
-      requested: true,
-      type: type || 'return',
-      reason: reason || '',
+      ...(existingReq?.toObject ? existingReq.toObject() : (existingReq || {})),
+      type: normalizedType,
+      reason: cleanReason,
       status: 'Pending',
-      requestedAt: new Date()
+      requestedAt: new Date(),
+      adminResponse: ''
     };
 
     if (!order.history) order.history = [];
@@ -1033,7 +1078,7 @@ router.post('/:id/return', protect, async (req, res) => {
       status: 'Return Requested',
       actor: req.user.email,
       timestamp: new Date(),
-      note: `Customer requested ${type || 'return'}. Reason: ${reason || 'N/A'}`
+      note: `Customer requested ${normalizedType}. Reason: ${cleanReason}`
     });
 
     const updated = await order.save();

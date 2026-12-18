@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const Review = require('../models/Review');
+const Product = require('../models/Product');
+const Order = require('../models/Order');
 const upload = require('../middleware/upload');
 const imagePipeline = require('../middleware/imagePipeline');
 const { deleteImageVariants, normalizeImageEntry } = require('../services/imageService');
@@ -31,7 +34,7 @@ const normalizeReview = (r) => {
 };
 
 // @route   POST /api/reviews
-// @desc    Submit a review (Authenticated user)
+// @desc    Submit a review (Authenticated user with verified delivered purchase, max 1 per user/product)
 router.post(
   '/',
   protect,
@@ -39,11 +42,57 @@ router.post(
   handleUploadError,
   imagePipeline,
   async (req, res) => {
+    const cleanupUploadedImages = () => {
+      for (const img of req.processedImages || []) deleteImageVariants(img);
+    };
+
     try {
       const { product, rating, comment } = req.body;
-      
-      if (!product || !rating) {
-        return res.status(400).json({ success: false, message: 'Product ID and Rating are required' });
+      const numRating = Number(rating);
+
+      if (!product || !mongoose.Types.ObjectId.isValid(product)) {
+        cleanupUploadedImages();
+        return res.status(400).json({ success: false, message: 'A valid Product ID is required.' });
+      }
+      if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
+        cleanupUploadedImages();
+        return res.status(400).json({ success: false, message: 'Rating must be between 1 and 5.' });
+      }
+
+      const productExists = await Product.findById(product).select('_id').lean();
+      if (!productExists) {
+        cleanupUploadedImages();
+        return res.status(404).json({ success: false, message: 'Product not found.' });
+      }
+
+      // Require verified delivered purchase of this product
+      const userConditions = [
+        { userId: req.user._id.toString() },
+        { userId: req.user._id },
+        ...(req.user.email ? [{ email: req.user.email.toLowerCase() }] : [])
+      ];
+      const verifiedPurchase = await Order.findOne({
+        $or: userConditions,
+        orderStatus: 'Delivered',
+        'items.product': product
+      }).select('_id').lean();
+
+      if (!verifiedPurchase) {
+        cleanupUploadedImages();
+        return res.status(403).json({
+          success: false,
+          message: 'Only customers with a delivered order containing this piece can submit a review.'
+        });
+      }
+
+      // Prevent duplicate reviews by the same user for the same product
+      const existingReview = await Review.findOne({ product, user: req.user._id }).select('_id').lean();
+      if (existingReview) {
+        cleanupUploadedImages();
+        return res.status(409).json({
+          success: false,
+          message: 'You have already submitted a review for this product.'
+        });
       }
 
       // 1. Processed images
@@ -52,18 +101,17 @@ router.post(
       const newReview = new Review({
         product,
         user: req.user._id,
-        rating: Number(rating),
-        comment,
+        rating: numRating,
+        comment: typeof comment === 'string' ? comment.trim() : '',
         images
       });
 
       const savedReview = await newReview.save();
-      // Populate user info for immediate return if needed, but simple return is okay
       const populatedReview = await Review.findById(savedReview._id).populate('user', 'name email');
 
       res.status(201).json({ success: true, data: normalizeReview(populatedReview) });
     } catch (error) {
-      for (const img of req.processedImages || []) deleteImageVariants(img);
+      cleanupUploadedImages();
       console.error('Error saving review:', error);
       res.status(400).json({ success: false, message: error.message });
     }

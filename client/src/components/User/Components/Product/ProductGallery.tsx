@@ -14,6 +14,7 @@ interface GalleryMedia {
 interface ProductGalleryProps {
   images: ImageEntry[];
   videoUrl?: string;
+  videoUrls?: string[];
   productName: string;
 }
 
@@ -22,7 +23,7 @@ interface ProductGalleryProps {
  * Features automated slideshow (every ~2.5s), pause on hover,
  * smooth crossfade, slide indicators, and thumbnail synchronization.
  */
-export default function ProductGallery({ images, videoUrl, productName }: ProductGalleryProps) {
+export default function ProductGallery({ images, videoUrl, videoUrls, productName }: ProductGalleryProps) {
   const [active, setActive] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const thumbnailRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -39,14 +40,22 @@ export default function ProductGallery({ images, videoUrl, productName }: Produc
     alt: `${productName} — view ${i + 1}`,
   }));
 
-  if (videoUrl) {
+  const videosList = (
+    Array.isArray(videoUrls) && videoUrls.length > 0
+      ? videoUrls
+      : videoUrl
+        ? [videoUrl]
+        : []
+  ).filter(Boolean);
+
+  videosList.forEach((vid, idx) => {
     media.push({
       type: 'video',
-      src: getImageUrl(videoUrl),
+      src: getImageUrl(vid),
       poster: media[0] ? getImageUrl(media[0].entry) : '',
-      alt: `${productName} video`,
+      alt: `${productName} video ${idx + 1}`,
     });
-  }
+  });
 
   if (media.length === 0) {
     media.push({ type: 'image', entry: undefined, src: '', alt: productName });
