@@ -890,13 +890,13 @@ export default function CheckoutPage() {
 
             {/* Policy & Trust Links under Submit Button */}
             <div className="pt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] font-jost text-[#7A6A5C]">
-              <Link to="/shipping" target="_blank" className="hover:text-[#C9A24B] underline underline-offset-2">Shipping Policy</Link>
+              <Link to="/shipping" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A24B] underline underline-offset-2">Shipping Policy</Link>
               <span>&middot;</span>
-              <Link to="/refund" target="_blank" className="hover:text-[#C9A24B] underline underline-offset-2">Return &amp; Refund Policy</Link>
+              <Link to="/refund" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A24B] underline underline-offset-2">Return &amp; Refund Policy</Link>
               <span>&middot;</span>
-              <Link to="/privacy" target="_blank" className="hover:text-[#C9A24B] underline underline-offset-2">Privacy Policy</Link>
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A24B] underline underline-offset-2">Privacy Policy</Link>
               <span>&middot;</span>
-              <Link to="/terms" target="_blank" className="hover:text-[#C9A24B] underline underline-offset-2">Terms of Service</Link>
+              <Link to="/terms" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A24B] underline underline-offset-2">Terms of Service</Link>
             </div>
           </form>
         </div>

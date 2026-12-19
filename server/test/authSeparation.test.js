@@ -28,10 +28,15 @@ async function testAuthSeparation() {
     }
     console.log(`✅ Test 2 Passed: Customer model retrieved ${customerDocs.length} customers from 'customers' collection, all with role 'customer'.`);
 
-    // Test 3: Check admin password matching
-    const isMatch = await adminDoc.matchPassword('admin123');
-    if (!isMatch) throw new Error('Admin password verification failed for admin123!');
-    console.log('✅ Test 3 Passed: Admin password verification succeeded for admin@aj.com.');
+    // Test 3: Check admin password matching (when ADMIN_INITIAL_PASSWORD is provided in env)
+    const testPass = process.env.ADMIN_INITIAL_PASSWORD;
+    if (testPass) {
+      const isMatch = await adminDoc.matchPassword(testPass);
+      if (!isMatch) throw new Error('Admin password verification failed for configured ADMIN_INITIAL_PASSWORD!');
+      console.log('✅ Test 3 Passed: Admin password verification succeeded for admin@aj.com.');
+    } else {
+      console.log('⏭️  Test 3 Skipped: Set ADMIN_INITIAL_PASSWORD in env to verify admin password hash.');
+    }
 
     // Test 4: Verify JWT token generation and role assertion
     const adminToken = jwt.sign({ id: String(adminDoc._id) }, process.env.JWT_SECRET, { expiresIn: '1d' });

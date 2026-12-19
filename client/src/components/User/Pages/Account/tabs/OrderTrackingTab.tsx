@@ -20,7 +20,7 @@ import {
   ExternalLink
 } from "lucide-react";
 import { User } from "../../../../Common/context/AuthContext";
-import { API_URL, getAuthToken } from "../../../../../utils/api";
+import { API_URL, openAuthenticatedFile } from "../../../../../utils/api";
 import { getImageUrl } from "../../../../../utils/imageUrl";
 import { useToast } from "../../../../Common/context/ToastContext";
 
@@ -152,15 +152,17 @@ export const OrderTrackingTab: React.FC<OrderTrackingTabProps> = ({
     },
   ];
 
-  const handleDownloadInvoice = () => {
-    const token = getAuthToken();
-    const link = document.createElement("a");
-    link.href = `${API_URL}/orders/${activeOrder._id}/invoice${token ? `?token=${encodeURIComponent(token)}` : ""}`;
-    link.download = `Invoice-${orderShortId}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast("Downloading tax invoice...", "success");
+  const handleDownloadInvoice = async () => {
+    try {
+      showToast("Downloading tax invoice...", "success");
+      await openAuthenticatedFile(
+        `${API_URL}/orders/${activeOrder._id}/invoice`,
+        `Invoice-${orderShortId}.pdf`
+      );
+    } catch (error) {
+      console.error("Invoice download failed:", error);
+      showToast("Failed to download tax invoice.", "error");
+    }
   };
 
   const grandTotal = Number(activeOrder.totalAmount ?? activeOrder.pricingSummary?.total ?? 0);

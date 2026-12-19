@@ -6,7 +6,10 @@ require('dotenv').config();
 
 async function updateLogo() {
   try {
-    const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/ajjewellers';
+    const uri = process.env.MONGODB_URI || process.env.MONGO_URI;
+    if (!uri) {
+      throw new Error('MONGODB_URI is required in environment.');
+    }
     console.log('Connecting to:', uri.replace(/\/\/[^:]+:[^@]+@/, '//***:***@'));
     
     await mongoose.connect(uri);

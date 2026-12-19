@@ -8,7 +8,6 @@ const path = require('path');
 const fs = require('fs');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
-const xss = require('xss-clean');
 const hpp = require('hpp');
 const cookieParser = require('cookie-parser');
 const auditLog = require('./middleware/auditMiddleware');
@@ -124,7 +123,7 @@ async function startServer() {
         callback(new Error(`CORS Error: Origin ${origin} not allowed by Access-Control-Allow-Origin`));
       },
       credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
     }));
     
@@ -153,9 +152,6 @@ async function startServer() {
       next();
     });
     app.use(mongoSanitize());
-    
-    // Data sanitization against XSS
-    app.use(xss());
 
     // Prevent parameter pollution
     app.use(hpp());

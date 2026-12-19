@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
 import { Star, CheckCircle, XCircle, Trash2, X } from "lucide-react";
-import { useAuth, getAuthHeaders } from "../../Common/context/AuthContext";
+import { getAuthHeaders } from "../../Common/context/AuthContext";
 import { getImageUrl } from "../../../utils/imageUrl";
 import { API_URL, API_BASE } from "../../../utils/api";
 
 export default function ReviewsView() {
-  const { user: adminUser } = useAuth();
   const [reviews, setReviews] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -29,10 +28,8 @@ export default function ReviewsView() {
   };
 
   useEffect(() => {
-    if (adminUser) {
-      fetchReviews();
-    }
-  }, [adminUser]);
+    fetchReviews();
+  }, []);
 
   const handleUpdateStatus = async (reviewId: string, status: string) => {
     try {

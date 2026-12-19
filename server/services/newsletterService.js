@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const Product = require('../models/Product');
 const NewsletterSubscriber = require('../models/NewsletterSubscriber');
+const { escapeRegex, escapeHtml } = require('../utils/sanitize');
 
 function getTransporter() {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
@@ -38,14 +39,17 @@ async function findRecommendations(searchHistory = [], limit = 3) {
     let matchedProducts = [];
 
     if (tokens.length > 0) {
-      // Build search query across key product fields
-      const orClauses = tokens.flatMap(token => [
-        { name: { $regex: token, $options: 'i' } },
-        { category: { $regex: token, $options: 'i' } },
-        { subcategory: { $regex: token, $options: 'i' } },
-        { productCollection: { $regex: token, $options: 'i' } },
-        { description: { $regex: token, $options: 'i' } },
-      ]);
+      // Build search query across key product fields (escaped against ReDoS)
+      const orClauses = tokens.slice(0, 10).flatMap(token => {
+        const safeToken = escapeRegex(token.slice(0, 64));
+        return [
+          { name: { $regex: safeToken, $options: 'i' } },
+          { category: { $regex: safeToken, $options: 'i' } },
+          { subcategory: { $regex: safeToken, $options: 'i' } },
+          { productCollection: { $regex: safeToken, $options: 'i' } },
+          { description: { $regex: safeToken, $options: 'i' } },
+        ];
+      });
 
       matchedProducts = await Product.find({
         status: { $ne: 'Out of Stock' },
@@ -80,9 +84,9 @@ async function findRecommendations(searchHistory = [], limit = 3) {
         img = first.medium || first.original || first.thumbnail || '';
       }
 
-      // If image is relative (/uploads/...), prefix with backend/client server
+      // If image is relative (/uploads/...), prefix with public backend URL (supports Render RENDER_EXTERNAL_URL)
       if (img && !img.startsWith('http')) {
-        const serverBase = process.env.SERVER_URL || 'http://localhost:5000';
+        const serverBase = process.env.SERVER_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5000';
         img = `${serverBase.replace(/\/+$/, '')}${img.startsWith('/') ? '' : '/'}${img}`;
       }
 
@@ -108,11 +112,11 @@ async function findRecommendations(searchHistory = [], limit = 3) {
  */
 function buildSuggestionEmailHtml({ name, products, searchKeywords = [] }) {
   const clientUrl = getClientUrl();
-  const recipientGreeting = name ? `Dear ${name}` : 'Honoured Connoisseur';
+  const recipientGreeting = name ? `Dear ${escapeHtml(name)}` : 'Honoured Connoisseur';
   
   let interestLine = "Based on your exquisite taste and recent explorations";
   if (searchKeywords.length > 0) {
-    const highlight = searchKeywords.slice(0, 3).map(k => `"${k}"`).join(', ');
+    const highlight = searchKeywords.slice(0, 3).map(k => `"${escapeHtml(k)}"`).join(', ');
     interestLine = `Based on your recent search for <strong style="color: #D4AF37;">${highlight}</strong>`;
   }
 
@@ -121,21 +125,21 @@ function buildSuggestionEmailHtml({ name, products, searchKeywords = [] }) {
       <tr>
         ${product.imageUrl ? `
         <td width="160" valign="middle" align="center" style="padding: 16px; background: #FAF7F2; text-align: center;">
-          <a href="${product.url}" target="_blank" style="text-decoration: none;">
-            <img src="${product.imageUrl}" alt="${product.name}" width="130" style="display: block; max-width: 130px; height: auto; border-radius: 4px; border: 1px solid #EAE3D5;" />
+          <a href="${escapeHtml(product.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">
+            <img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" width="130" style="display: block; max-width: 130px; height: auto; border-radius: 4px; border: 1px solid #EAE3D5;" />
           </a>
         </td>` : ''}
         <td valign="middle" style="padding: 20px 24px;">
           <span style="display: inline-block; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #C9A24B; font-weight: 700; margin-bottom: 6px;">
-            ${product.category} • ${product.purity}
+            ${escapeHtml(product.category)} • ${escapeHtml(product.purity)}
           </span>
           <h3 style="margin: 0 0 8px 0; font-size: 18px; line-height: 24px; color: #2A0A10; font-family: 'Georgia', serif;">
-            ${product.name}
+            ${escapeHtml(product.name)}
           </h3>
           <p style="margin: 0 0 16px 0; font-size: 13px; line-height: 20px; color: #665257;">
-            ${product.description}
+            ${escapeHtml(product.description)}
           </p>
-          <a href="${product.url}" target="_blank" style="display: inline-block; padding: 9px 20px; background: #2A0A10; color: #F3E9D8; text-decoration: none; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; border-radius: 4px; border: 1px solid #C9A24B;">
+          <a href="${escapeHtml(product.url)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 9px 20px; background: #2A0A10; color: #F3E9D8; text-decoration: none; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; border-radius: 4px; border: 1px solid #C9A24B;">
             View Masterpiece →
           </a>
         </td>

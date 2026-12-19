@@ -11,7 +11,8 @@ const Otp = require('../models/Otp');
 const StoreSettings = require('../models/StoreSettings');
 const { protect, admin } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
-const { registerSchema, loginSchema, sendOtpSchema } = require('../validators/schema');
+const { registerSchema, loginSchema, sendOtpSchema, contactSchema } = require('../validators/schema');
+const { escapeHtml, safeErrorMessage } = require('../utils/sanitize');
 const rateLimit = require('express-rate-limit');
 
 // Rate limiters
@@ -22,6 +23,10 @@ const otpLimiter = isProd
 
 const authLimiter = isProd 
   ? rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: { success: false, message: 'Too many login attempts. Please wait 15 minutes.' } })
+  : (req, res, next) => next();
+
+const contactLimiter = isProd
+  ? rateLimit({ windowMs: 15 * 60 * 1000, max: 8, message: { success: false, message: 'Too many messages sent. Please wait 15 minutes.' } })
   : (req, res, next) => next();
 
 // Helper to get email transporter
@@ -256,11 +261,17 @@ router.post('/logout', (req, res) => {
 // @desc    Get current user profile (verify token)
 router.get('/me', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select('-password');
-    if (!user) {
+    let account = await User.findById(req.user._id).select('-password');
+    if (!account) {
+      account = await Admin.findById(req.user._id).select('-password');
+    }
+    if (!account) {
+      account = await Customer.findById(req.user._id).select('-password');
+    }
+    if (!account) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-    res.status(200).json({ success: true, data: user });
+    res.status(200).json({ success: true, data: account });
   } catch (error) {
     res.status(500).json({ success: false, message: "Failed to load user profile" });
   }
@@ -421,18 +432,19 @@ router.put('/:id', protect, async (req, res) => {
     });
   } catch (error) {
     console.error("Profile update error:", error.message);
-    res.status(500).json({ success: false, message: error.message || "Failed to update profile" });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, "Failed to update profile") });
   }
 });
 
 // @route   POST /api/users/contact
 // @desc    Handle customer contact form messages
-router.post('/contact', async (req, res) => {
+router.post('/contact', contactLimiter, validate(contactSchema), async (req, res) => {
   try {
     const { name, email, message } = req.body;
-    if (!name || !email || !message) {
-      return res.status(400).json({ success: false, message: "Please provide your name, email, and message" });
-    }
+    const safeName = escapeHtml(name);
+    const safeEmail = escapeHtml(email);
+    const safeMessage = escapeHtml(message);
+    const cleanSubjectName = String(name).replace(/[\r\n]/g, ' ').trim();
 
     const settings = await StoreSettings.findOne();
     const adminEmail = settings?.businessInfo?.email || process.env.EMAIL_USER;
@@ -444,15 +456,15 @@ router.post('/contact', async (req, res) => {
           from: `"AJ Jewellers Contact Form" <${process.env.EMAIL_USER}>`,
           to: adminEmail,
           replyTo: email,
-          subject: `New Customer Message from ${name}`,
+          subject: `New Customer Message from ${cleanSubjectName}`,
           html: `
             <div style="font-family: Arial, sans-serif; color: #4A0E1B; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #C9A24B; border-radius: 5px;">
               <h2 style="color: #C9A24B;">New Customer Message</h2>
-              <p><strong>Name:</strong> ${name}</p>
-              <p><strong>Email:</strong> ${email}</p>
+              <p><strong>Name:</strong> ${safeName}</p>
+              <p><strong>Email:</strong> ${safeEmail}</p>
               <div style="background-color: #FDFBF4; padding: 15px; border-left: 4px solid #C9A24B; margin: 20px 0;">
                 <strong>Message:</strong><br/>
-                <span style="white-space: pre-wrap;">${message}</span>
+                <span style="white-space: pre-wrap;">${safeMessage}</span>
               </div>
               <p style="font-size: 12px; color: #7A6A5C;">Reply directly to this email to reach the customer.</p>
             </div>
@@ -476,7 +488,7 @@ router.get('/', protect, admin, async (req, res) => {
     const users = await User.find({}).select('-password').sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: users.length, data: users });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to fetch users') });
   }
 });
 
@@ -509,7 +521,7 @@ router.put('/:id/status', protect, admin, async (req, res) => {
       data: { _id: user._id, name: user.name, email: user.email, status: user.status }
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to update user status') });
   }
 });
 
@@ -520,7 +532,7 @@ router.get('/customers', protect, admin, async (req, res) => {
     const customers = await Customer.find({}).select('-password').sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: customers.length, data: customers });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to fetch customers') });
   }
 });
 
@@ -531,7 +543,7 @@ router.get('/admins', protect, admin, async (req, res) => {
     const admins = await Admin.find({}).select('-password').sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: admins.length, data: admins });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to fetch admins') });
   }
 });
 

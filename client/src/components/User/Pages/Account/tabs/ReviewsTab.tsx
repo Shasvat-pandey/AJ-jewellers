@@ -75,7 +75,7 @@ export const ReviewsTab: React.FC<{ user: User }> = ({ user }) => {
           </p>
         </div>
         <button
-          onClick={() => navigate("/our-collections")}
+          onClick={() => navigate("/collections")}
           className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#4A0E1B]/30 text-[#4A0E1B] hover:bg-[#4A0E1B]/5 rounded-xl font-jost text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer self-start sm:self-auto"
         >
           <span>Rate Recent Purchases</span>

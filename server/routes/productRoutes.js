@@ -8,6 +8,23 @@ const { deleteImageVariants, normalizeImageEntry } = require('../services/imageS
 const { protect, admin } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
 const { productSchema } = require('../validators/schema');
+const { escapeRegex, safeErrorMessage } = require('../utils/sanitize');
+
+function pickProductFields(body = {}) {
+  const allowed = [
+    'name', 'sku', 'category', 'subcategory', 'productCollection', 'purity',
+    'weight', 'makingCharges', 'gst', 'diamondCarat', 'diamondValue', 'price',
+    'stock', 'description', 'status', 'isFavorite', 'variants'
+  ];
+  const out = {};
+  for (const key of allowed) {
+    if (body[key] !== undefined) out[key] = body[key];
+  }
+  if (!out.productCollection && body.collection !== undefined) {
+    out.productCollection = body.collection;
+  }
+  return out;
+}
 
 // Create a custom upload configuration for multiple fields
 const multiUpload = upload.fields([
@@ -52,9 +69,9 @@ router.post(
   validate(productSchema),
   async (req, res) => {
     try {
-      const productData = { ...req.body };
+      const productData = pickProductFields(req.body);
 
-      if (productData.isFavorite === 'true') {
+      if (productData.isFavorite === 'true' || productData.isFavorite === true) {
         productData.isFavorite = true;
       } else {
         productData.isFavorite = false;
@@ -87,7 +104,7 @@ router.post(
       for (const img of req.processedImages || []) deleteImageVariants(img);
       for (const vid of req.processedVideoUrls || []) deleteImageVariants({ original: vid });
       console.error('Error saving product:', error.message);
-      res.status(400).json({ success: false, message: error.message });
+      res.status(400).json({ success: false, message: safeErrorMessage(error, 'Failed to create product.') });
     }
   }
 );
@@ -98,16 +115,19 @@ router.get('/', async (req, res) => {
   try {
     const filter = {};
 
-    // Category filter
+    // Category filter (escaped for ReDoS safety)
     if (req.query.category && req.query.category !== 'all') {
-      const cleanCat = req.query.category.replace(/-/g, ' ');
-      filter.category = new RegExp(`^${cleanCat}$`, 'i');
+      const cleanCat = escapeRegex(String(req.query.category).replace(/-/g, ' ').trim().slice(0, 64));
+      if (cleanCat) {
+        filter.category = new RegExp(`^${cleanCat}$`, 'i');
+      }
     }
 
-    // Search query
+    // Search query (escaped for ReDoS safety)
     if (req.query.search && typeof req.query.search === 'string') {
-      const q = req.query.search.trim();
-      if (q) {
+      const rawQ = req.query.search.trim().slice(0, 64);
+      if (rawQ) {
+        const q = escapeRegex(rawQ);
         filter.$or = [
           { name: { $regex: q, $options: 'i' } },
           { category: { $regex: q, $options: 'i' } },
@@ -118,10 +138,23 @@ router.get('/', async (req, res) => {
       }
     }
 
-    const products = await Product.find(filter).sort({ createdAt: -1 }).lean();
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 24));
+
+    let query = Product.find(filter).sort({ createdAt: -1 });
+    let totalCount;
+
+    if (hasPagination) {
+      totalCount = await Product.countDocuments(filter);
+      query = query.skip((page - 1) * limit).limit(limit);
+    }
+
+    const products = await query.lean();
     res.status(200).json({
       success: true,
       count: products.length,
+      ...(hasPagination ? { totalCount, page, totalPages: Math.ceil(totalCount / limit) } : {}),
       data: products.map(normalizeProduct),
     });
   } catch (error) {
@@ -165,13 +198,11 @@ router.put(
   validate(productSchema),
   async (req, res) => {
     try {
-      const productData = { ...req.body };
-      delete productData.images;
-      delete productData.videoUrl;
+      const productData = pickProductFields(req.body);
 
-      if (productData.isFavorite === 'true') {
+      if (productData.isFavorite === 'true' || productData.isFavorite === true) {
         productData.isFavorite = true;
-      } else if (productData.isFavorite === 'false') {
+      } else if (productData.isFavorite === 'false' || productData.isFavorite === false) {
         productData.isFavorite = false;
       }
 
@@ -241,8 +272,8 @@ router.put(
       }
 
       // Ensure productCollection is populated
-      if (!productData.productCollection && productData.collection) {
-        productData.productCollection = productData.collection;
+      if (!productData.productCollection && req.body.collection) {
+        productData.productCollection = req.body.collection;
       }
 
       const updatedProduct = await Product.findByIdAndUpdate(
@@ -260,7 +291,7 @@ router.put(
       for (const img of req.processedImages || []) deleteImageVariants(img);
       for (const vid of req.processedVideoUrls || []) deleteImageVariants({ original: vid });
       console.error('Error updating product:', error.message);
-      res.status(400).json({ success: false, message: error.message });
+      res.status(400).json({ success: false, message: safeErrorMessage(error, 'Failed to update product.') });
     }
   }
 );

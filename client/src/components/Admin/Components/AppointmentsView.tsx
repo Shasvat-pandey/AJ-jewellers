@@ -14,7 +14,6 @@ import {
   Edit3,
   X
 } from "lucide-react";
-import { useAuth } from "../../Common/context/AuthContext";
 import { useToast } from "../../../components/Common/context/ToastContext";
 import { API_URL, getAuthToken } from "../../../utils/api";
 
@@ -32,7 +31,6 @@ interface Appointment {
 }
 
 export default function AppointmentsView() {
-  const { user: adminUser } = useAuth();
   const { showToast } = useToast();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,10 +66,8 @@ export default function AppointmentsView() {
   };
 
   useEffect(() => {
-    if (adminUser) {
-      fetchAppointments();
-    }
-  }, [adminUser]);
+    fetchAppointments();
+  }, []);
 
   const handleUpdateStatusAndNotes = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -238,7 +238,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (userData.email) {
             fetch(`${API_URL}/newsletter/sync-activity`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(data.data.token ? { Authorization: `Bearer ${data.data.token}` } : {}),
+              },
               body: JSON.stringify({
                 email: userData.email,
                 name: userData.name,

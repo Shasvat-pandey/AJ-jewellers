@@ -8,6 +8,7 @@ const upload = require('../middleware/upload');
 const imagePipeline = require('../middleware/imagePipeline');
 const { deleteImageVariants, normalizeImageEntry } = require('../services/imageService');
 const { protect, admin } = require('../middleware/authMiddleware');
+const { safeErrorMessage } = require('../utils/sanitize');
 
 // Custom upload configuration for reviews
 const reviewUpload = upload.fields([
@@ -113,7 +114,7 @@ router.post(
     } catch (error) {
       cleanupUploadedImages();
       console.error('Error saving review:', error);
-      res.status(400).json({ success: false, message: error.message });
+      res.status(400).json({ success: false, message: safeErrorMessage(error, 'Failed to submit review.') });
     }
   }
 );
@@ -204,7 +205,7 @@ router.patch('/:id/status', protect, admin, async (req, res) => {
     res.status(200).json({ success: true, data: normalizeReview(review) });
   } catch (error) {
     console.error('Error updating review status:', error);
-    res.status(400).json({ success: false, message: error.message });
+    res.status(400).json({ success: false, message: safeErrorMessage(error, 'Failed to update review status.') });
   }
 });
 

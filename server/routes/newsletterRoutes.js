@@ -17,12 +17,20 @@ const subscribeLimiter = process.env.NODE_ENV === 'production'
     })
   : (req, res, next) => next();
 
-// Validation schema
+// Validation schemas
 const subscribeSchema = z.object({
   body: z.object({
     email: z.string().trim().email("Please provide a valid email address").toLowerCase(),
-    name: z.string().trim().optional().default(""),
-    searchHistory: z.array(z.string().trim()).optional().default([]),
+    name: z.string().trim().max(100).optional().default(""),
+    searchHistory: z.array(z.string().trim().max(80)).max(20).optional().default([]),
+  })
+});
+
+const syncActivitySchema = z.object({
+  body: z.object({
+    searchHistory: z.array(z.string().trim().max(80)).max(20).optional().default([]),
+    name: z.string().trim().max(100).optional(),
+    triggerEmail: z.boolean().optional().default(false),
   })
 });
 
@@ -102,14 +110,14 @@ router.post('/subscribe', subscribeLimiter, optionalProtect, validate(subscribeS
 });
 
 // @route   POST /api/newsletter/sync-activity
-// @desc    Sync user search/login activity to subscriber profile and trigger suggestions
-router.post('/sync-activity', optionalProtect, async (req, res) => {
+// @desc    Sync authenticated user's search/login activity to subscriber profile and trigger suggestions
+router.post('/sync-activity', subscribeLimiter, protect, validate(syncActivitySchema), async (req, res) => {
   try {
-    const { email, searchHistory, name, triggerEmail = false } = req.body;
-    const targetEmail = (email || (req.user && req.user.email) || '').toLowerCase().trim();
+    const { searchHistory, name, triggerEmail = false } = req.body;
+    const targetEmail = (req.user?.email || '').toLowerCase().trim();
 
     if (!targetEmail) {
-      return res.status(400).json({ success: false, message: 'Email is required to sync activity' });
+      return res.status(400).json({ success: false, message: 'Authenticated user email is required to sync activity' });
     }
 
     const validTokens = (Array.isArray(searchHistory) ? searchHistory : [])
@@ -121,8 +129,8 @@ router.post('/sync-activity', optionalProtect, async (req, res) => {
       { email: targetEmail },
       {
         $set: {
-          ...(req.user?._id ? { userId: req.user._id } : {}),
-          ...(name ? { name } : {}),
+          userId: req.user._id,
+          ...((name || req.user.name) ? { name: name || req.user.name } : {}),
         },
         $addToSet: {
           searchHistory: { $each: validTokens }
@@ -132,13 +140,13 @@ router.post('/sync-activity', optionalProtect, async (req, res) => {
     );
 
     let emailSent = false;
-    // If triggerEmail is explicitly requested or subscriber hasn't received email in last 2 hours
-    if (triggerEmail && validTokens.length > 0) {
+    // If triggerEmail is explicitly requested and subscriber hasn't received email in last 2 hours
+    if (triggerEmail && validTokens.length > 0 && subscriber.isActive !== false) {
       const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
       if (!subscriber.lastEmailSentAt || subscriber.lastEmailSentAt < twoHoursAgo) {
         const result = await sendPersonalizedNewsletter({
           email: targetEmail,
-          name: subscriber.name || name || (req.user && req.user.name) || '',
+          name: subscriber.name || name || req.user.name || '',
           searchHistory: subscriber.searchHistory || validTokens,
         });
         emailSent = result.success;

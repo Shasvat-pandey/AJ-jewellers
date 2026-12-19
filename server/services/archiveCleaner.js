@@ -10,7 +10,7 @@ const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const cleanupArchives = () => {
   console.log(`[Archive Cleaner] Starting cleanup... Looking for invoices older than ${DELETE_OLDER_THAN_DAYS} days.`);
   
-  const archivesDir = path.join(__dirname, '..', 'archives', 'invoices');
+  const archivesDir = process.env.ARCHIVES_DIR || path.join(__dirname, '..', 'archives', 'invoices');
   
   if (!fs.existsSync(archivesDir)) {
     console.log('[Archive Cleaner] Archives directory does not exist yet. Skipping cleanup.');

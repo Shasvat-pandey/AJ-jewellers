@@ -7,6 +7,7 @@ const StoreSettings = require('../models/StoreSettings');
 const { protect, admin, optionalProtect } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
 const { appointmentSchema } = require('../validators/schema');
+const { escapeHtml, safeErrorMessage } = require('../utils/sanitize');
 
 // Rate limiting for appointment requests (Max 10 requests per 15 minutes per IP)
 const appointmentLimiter = process.env.NODE_ENV === 'production' 
@@ -58,21 +59,26 @@ router.post('/', appointmentLimiter, optionalProtect, validate(appointmentSchema
       const transporter = getTransporter();
 
       if (transporter && adminEmail) {
+        const cleanSubjectName = String(customerName || '').replace(/[\r\n]/g, ' ').trim();
+        const safeName = escapeHtml(customerName);
+        const safePhone = escapeHtml(phone);
+        const safeLocation = escapeHtml(userLocation);
+        const safeInterests = escapeHtml(interests);
         const mailOptions = {
           from: `"AJ Jewellers Appointments" <${process.env.EMAIL_USER}>`,
           to: adminEmail,
-          subject: `✨ New Boutique Appointment Request: ${customerName}`,
+          subject: `✨ New Boutique Appointment Request: ${cleanSubjectName}`,
           html: `
             <div style="font-family: Arial, sans-serif; color: #4A0E1B; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #C9A24B; border-radius: 8px; background-color: #FDFBF4;">
               <h2 style="color: #4A0E1B; letter-spacing: 2px; text-transform: uppercase; margin: 0 0 10px 0;">AJ JEWELLERS</h2>
               <p style="color: #C9A24B; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase;">New Private Viewing Request</p>
               
               <div style="background-color: #FFFFFF; border: 1px solid #EAE3D5; padding: 18px; margin: 15px 0; border-radius: 4px;">
-                <p style="margin: 6px 0;"><strong>Client Name:</strong> ${customerName}</p>
-                <p style="margin: 6px 0;"><strong>Mobile:</strong> <a href="tel:${phone}" style="color: #4A0E1B;">${phone}</a></p>
-                <p style="margin: 6px 0;"><strong>Location:</strong> ${userLocation}</p>
+                <p style="margin: 6px 0;"><strong>Client Name:</strong> ${safeName}</p>
+                <p style="margin: 6px 0;"><strong>Mobile:</strong> <a href="tel:${safePhone}" style="color: #4A0E1B;">${safePhone}</a></p>
+                <p style="margin: 6px 0;"><strong>Location:</strong> ${safeLocation}</p>
                 <p style="margin: 6px 0;"><strong>Preferred Date:</strong> ${new Date(preferredDate).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                <p style="margin: 6px 0;"><strong>Jewellery Preferences:</strong><br/><span style="color: #7A6A5C;">${interests}</span></p>
+                <p style="margin: 6px 0;"><strong>Jewellery Preferences:</strong><br/><span style="color: #7A6A5C;">${safeInterests}</span></p>
               </div>
 
               <p style="font-size: 12px; color: #7A6A5C;">Please contact the client to confirm appointment timing and concierge arrangements.</p>
@@ -116,7 +122,7 @@ router.get('/my', protect, async (req, res) => {
     const appointments = await Appointment.find(query).sort({ preferredDate: 1, createdAt: -1 });
     res.status(200).json({ success: true, count: appointments.length, data: appointments });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to fetch appointments') });
   }
 });
 
@@ -140,7 +146,7 @@ router.put('/:id/cancel', protect, async (req, res) => {
     await appointment.save();
     res.status(200).json({ success: true, message: 'Appointment cancelled successfully', data: appointment });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to cancel appointment') });
   }
 });
 
@@ -151,7 +157,7 @@ router.get('/', protect, admin, async (req, res) => {
     const appointments = await Appointment.find().sort({ preferredDate: 1, createdAt: -1 });
     res.status(200).json({ success: true, count: appointments.length, data: appointments });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to fetch appointments') });
   }
 });
 
@@ -175,7 +181,7 @@ router.put('/:id/status', protect, admin, async (req, res) => {
     await appointment.save();
     res.status(200).json({ success: true, data: appointment });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to update appointment') });
   }
 });
 

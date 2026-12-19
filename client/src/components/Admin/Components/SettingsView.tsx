@@ -145,7 +145,7 @@ export default function SettingsView() {
     try {
       showToast("Preparing archive... This might take a moment.", "success");
       const token = getAdminToken() || getAuthToken();
-      const response = await fetch(`${API_URL}/orders/admin/export-archive${token ? `?token=${token}` : ''}`, {
+      const response = await fetch(`${API_URL}/orders/admin/export-archive`, {
         credentials: 'include',
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})

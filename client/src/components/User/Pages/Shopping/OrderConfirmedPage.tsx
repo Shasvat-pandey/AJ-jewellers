@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Check, Truck, CreditCard, MapPin, Phone, Mail, Navigation, Download } from "lucide-react";
-import { API_URL, getAuthToken } from "../../../../utils/api";
+import { API_URL, openAuthenticatedFile } from "../../../../utils/api";
 
 interface OrderItem {
   _id: string;
@@ -139,15 +139,16 @@ export default function OrderConfirmedPage() {
 
   const shortId = `AJ-${order._id.slice(-6).toUpperCase()}`;
 
-  const handleDownloadInvoice = () => {
+  const handleDownloadInvoice = async () => {
     if (!order) return;
-    const token = getAuthToken();
-    const link = document.createElement('a');
-    link.href = `${API_URL}/orders/${order._id}/invoice${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    link.download = `Invoice-${shortId}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      await openAuthenticatedFile(
+        `${API_URL}/orders/${order._id}/invoice`,
+        `Invoice-${shortId}.pdf`
+      );
+    } catch (error) {
+      console.error("Invoice download failed:", error);
+    }
   };
 
   return (

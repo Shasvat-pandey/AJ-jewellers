@@ -12,6 +12,7 @@ const { generateInvoice } = require('../services/invoiceGenerator');
 const { protect, admin } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
 const { orderSchema, verifyPaymentSchema } = require('../validators/schema');
+const { escapeHtml, safeErrorMessage } = require('../utils/sanitize');
 const rateLimit = require('express-rate-limit');
 
 // Rate limiter to prevent automated order spam / inventory lock exhaustion
@@ -58,9 +59,14 @@ async function safeSendMail(mailOptions) {
 }
 
 // --- SEC-13: PRIVATE PAYMENT EVIDENCE MULTER CONFIGURATION ---
-const evidenceDir = path.join(__dirname, '..', 'uploads', 'evidence');
+const baseUploadsDir = process.env.UPLOADS_DIR || path.join(__dirname, '..', 'uploads');
+const evidenceDir = path.join(baseUploadsDir, 'evidence');
 if (!fs.existsSync(evidenceDir)) {
   fs.mkdirSync(evidenceDir, { recursive: true });
+}
+const archivesDir = process.env.ARCHIVES_DIR || path.join(__dirname, '..', 'archives', 'invoices');
+if (!fs.existsSync(archivesDir)) {
+  fs.mkdirSync(archivesDir, { recursive: true });
 }
 
 const evidenceStorage = multer.diskStorage({
@@ -123,10 +129,6 @@ async function sendDeliveryAndPaidInvoiceEmail(order, force = false) {
     let pdfBuffer = null;
     try {
       pdfBuffer = await generateInvoice(order, settings);
-      const archivesDir = path.join(__dirname, '..', 'archives', 'invoices');
-      if (!fs.existsSync(archivesDir)) {
-        fs.mkdirSync(archivesDir, { recursive: true });
-      }
       fs.writeFileSync(path.join(archivesDir, `Invoice-${orderIdShort}.pdf`), pdfBuffer);
     } catch (pdfErr) {
       console.error("❌ Failed to generate invoice for delivery email:", pdfErr.message);
@@ -142,13 +144,19 @@ async function sendDeliveryAndPaidInvoiceEmail(order, force = false) {
     const itemsHtml = (order.items || []).map((item, idx) => `
       <tr style="border-bottom: 1px solid #EAE3D5; ${idx % 2 === 1 ? 'background-color: #FDFBF4;' : ''}">
         <td style="padding: 10px; color: #4A0E1B;">
-          <strong>${item.name}</strong>
-          ${item.specs ? `<div style="font-size: 11px; color: #7A6A5C;">${item.specs}</div>` : ''}
+          <strong>${escapeHtml(item.name)}</strong>
+          ${item.specs ? `<div style="font-size: 11px; color: #7A6A5C;">${escapeHtml(item.specs)}</div>` : ''}
         </td>
         <td style="padding: 10px; text-align: center; color: #7A6A5C;">${item.quantity}</td>
         <td style="padding: 10px; text-align: right; color: #4A0E1B; font-weight: 500;">₹${(item.price * item.quantity).toLocaleString('en-IN')}</td>
       </tr>
     `).join('');
+
+    const safeCustomerName = escapeHtml(order.customerName);
+    const safeAddress = escapeHtml((order.address || '').replace(/\(Coordinates.*\)/, '').trim());
+    const safeCity = escapeHtml(order.city);
+    const safePincode = escapeHtml(order.pincode);
+    const safePaymentRef = order.paymentReference ? escapeHtml(order.paymentReference) : '';
 
     const mailOptions = {
       from: `"AJ Jewellers (No-Reply)" <${SENDER_EMAIL || 'support@ajjewellers.in'}>`,
@@ -166,7 +174,7 @@ async function sendDeliveryAndPaidInvoiceEmail(order, force = false) {
               ✓ Order Delivered &amp; Payment Confirmed
             </h2>
             <p style="color: #2E7D32; margin: 0; font-size: 13px; line-height: 1.5;">
-              Dear <strong>${order.customerName}</strong>, your order <strong>${orderIdShort}</strong> has been successfully delivered and payment confirmed. Your official tax invoice is attached.
+              Dear <strong>${safeCustomerName}</strong>, your order <strong>${orderIdShort}</strong> has been successfully delivered and payment confirmed. Your official tax invoice is attached.
             </p>
           </div>
           <table style="width: 100%; border-collapse: collapse; margin-bottom: 22px; font-size: 13px;">
@@ -174,15 +182,15 @@ async function sendDeliveryAndPaidInvoiceEmail(order, force = false) {
               <td style="width: 50%; vertical-align: top; padding: 14px; background-color: #FFFFFF; border: 1px solid #EAE3D5;">
                 <p style="margin: 4px 0; color: #4A0E1B;"><strong>Status:</strong> <span style="color: #1B5E20; font-weight: bold;">DELIVERED</span></p>
                 <p style="margin: 4px 0; color: #7A6A5C;"><strong>Delivered At:</strong> ${deliveredDateStr}</p>
-                <p style="margin: 4px 0; color: #7A6A5C;"><strong>Delivered To:</strong> ${order.customerName}</p>
-                <p style="margin: 4px 0; color: #7A6A5C;"><strong>Address:</strong> ${order.address.replace(/\(Coordinates.*\)/, '').trim()}, ${order.city} - ${order.pincode}</p>
+                <p style="margin: 4px 0; color: #7A6A5C;"><strong>Delivered To:</strong> ${safeCustomerName}</p>
+                <p style="margin: 4px 0; color: #7A6A5C;"><strong>Address:</strong> ${safeAddress}, ${safeCity} - ${safePincode}</p>
               </td>
               <td style="width: 50%; vertical-align: top; padding: 14px; background-color: #FFFFFF; border: 1px solid #EAE3D5;">
                 <p style="margin: 4px 0; color: #4A0E1B;"><strong>Payment Status:</strong> <span style="background-color: #E8F5E9; color: #1B5E20; padding: 2px 6px; font-weight: bold;">PAID</span></p>
                 <p style="margin: 4px 0; color: #7A6A5C;"><strong>Total Amount:</strong> ₹${order.totalAmount.toLocaleString('en-IN')}</p>
                 <p style="margin: 4px 0; color: #7A6A5C;"><strong>Payment Method:</strong> ${order.paymentMethod === 'cash' ? 'Cash' : order.paymentMethod === 'bank_transfer' ? 'Bank Transfer / External UPI' : 'Pay at Boutique'}</p>
                 <p style="margin: 4px 0; color: #7A6A5C;"><strong>Paid Date:</strong> ${paidDateStr}</p>
-                ${order.paymentReference ? `<p style="margin: 4px 0; color: #7A6A5C; font-family: monospace; font-size: 11px;"><strong>Transaction Ref:</strong> ${order.paymentReference}</p>` : ''}
+                ${safePaymentRef ? `<p style="margin: 4px 0; color: #7A6A5C; font-family: monospace; font-size: 11px;"><strong>Transaction Ref:</strong> ${safePaymentRef}</p>` : ''}
               </td>
             </tr>
           </table>
@@ -390,7 +398,7 @@ router.post('/validate-cart', protect, async (req, res) => {
     });
   } catch (error) {
     console.error("Validate cart error:", error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to validate cart') });
   }
 });
 
@@ -623,10 +631,6 @@ router.post('/', orderLimiter, protect, validate(orderSchema), async (req, res) 
     let pdfBuffer = null;
     try {
       pdfBuffer = await generateInvoice(savedOrder, settings);
-      const archivesDir = path.join(__dirname, '..', 'archives', 'invoices');
-      if (!fs.existsSync(archivesDir)) {
-        fs.mkdirSync(archivesDir, { recursive: true });
-      }
       fs.writeFileSync(path.join(archivesDir, `Invoice-${orderIdShort}.pdf`), pdfBuffer);
     } catch (pdfErr) {
       console.warn("Invoice generation warning:", pdfErr.message);
@@ -650,7 +654,7 @@ router.post('/', orderLimiter, protect, validate(orderSchema), async (req, res) 
               <h1 style="color: #4A0E1B; margin: 0; font-size: 26px; letter-spacing: 2px; text-transform: uppercase;">AJ JEWELLERS</h1>
               <p style="color: #C9A24B; margin: 4px 0 0 0; font-size: 11px; letter-spacing: 2.5px; font-weight: bold; text-transform: uppercase;">Heritage & Fine Jewellery</p>
             </div>
-            <h3 style="color: #4A0E1B; margin: 0 0 10px 0;">Thank you for your order, ${savedOrder.customerName}!</h3>
+            <h3 style="color: #4A0E1B; margin: 0 0 10px 0;">Thank you for your order, ${escapeHtml(savedOrder.customerName)}!</h3>
             <p style="color: #2A0A10; font-size: 14px; line-height: 1.5;">Your order <strong>${orderIdShort}</strong> has been received and is being prepared.</p>
             <div style="background-color: #FFF9E6; border-left: 4px solid #C9A24B; padding: 12px 16px; margin: 16px 0; font-size: 13px; color: #7A6A5C;">
               <strong>Payment Method:</strong> ${isBankTransfer ? 'Bank Transfer / External UPI' : 'Cash / Pay at Boutique'}<br/>
@@ -678,7 +682,11 @@ router.post('/', orderLimiter, protect, validate(orderSchema), async (req, res) 
     await session.abortTransaction();
     session.endSession();
     console.error("Error creating order:", error.message);
-    res.status(500).json({ success: false, message: error.message });
+    const isClientError = error && /^(Insufficient stock|Pricing rate unavailable)/i.test(error.message || '');
+    res.status(isClientError ? 400 : 500).json({
+      success: false,
+      message: isClientError ? error.message : safeErrorMessage(error, 'Failed to create order.')
+    });
   }
 });
 
@@ -738,7 +746,7 @@ router.post('/:id/payment-evidence', protect, admin, uploadEvidence.single('evid
     });
   } catch (error) {
     console.error("Error uploading payment evidence:", error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to upload evidence.' });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to upload evidence.') });
   }
 });
 
@@ -802,7 +810,7 @@ const handlePaymentStatusVerification = async (req, res) => {
     });
   } catch (error) {
     console.error("Error verifying payment:", error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to verify payment.' });
+    res.status(500).json({ success: false, message: safeErrorMessage(error, 'Failed to verify payment.') });
   }
 };
 
@@ -1155,7 +1163,6 @@ router.get('/admin/export-archive', protect, admin, async (req, res) => {
     archive.pipe(res);
     archive.append(csv, { name: 'customers_archive.csv' });
     
-    const archivesDir = path.join(__dirname, '..', 'archives', 'invoices');
     if (fs.existsSync(archivesDir)) {
       orders.forEach(order => {
         const orderIdShort = `AJ-${order._id.toString().slice(-6).toUpperCase()}`;

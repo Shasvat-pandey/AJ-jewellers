@@ -3,12 +3,11 @@ import {
   Search, Mail, Phone, ExternalLink, ShieldAlert, ShieldCheck, Loader2,
   X, User as UserIcon, Calendar, ShoppingBag, CreditCard
 } from "lucide-react";
-import { useAuth } from "../../Common/context/AuthContext";
 import { useToast } from "../../Common/context/ToastContext";
-import { API_URL, getAdminToken, getAuthToken } from "../../../utils/api";
+import { API_URL, getAdminToken, getAdminUser, getAuthToken } from "../../../utils/api";
 
 export default function CustomersView() {
-  const { user: adminUser } = useAuth();
+  const adminUser = getAdminUser();
   const { showToast } = useToast();
   const [customers, setCustomers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);

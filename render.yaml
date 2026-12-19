@@ -26,6 +26,11 @@ services:
           type: web
           name: aj-jewellers-web
           property: url
+      - key: SERVER_URL
+        fromService:
+          type: web
+          name: aj-jewellers-api
+          property: url
       - key: EMAIL_USER
         sync: false
       - key: EMAIL_PASS
@@ -34,9 +39,11 @@ services:
         value: no-reply@ajjewellers.in
       - key: UPLOADS_DIR
         value: /var/data/uploads
+      - key: ARCHIVES_DIR
+        value: /var/data/archives
     disk:
-      name: aj-jewellers-uploads
-      mountPath: /var/data/uploads
+      name: aj-jewellers-storage
+      mountPath: /var/data
       sizeGB: 10
 
   # 2. Frontend Static Site (React 19 / Vite 8)

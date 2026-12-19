@@ -119,3 +119,51 @@ export const authFetch = async (endpoint: string, options: RequestInit = {}): Pr
     headers
   });
 };
+
+export const getAdminUser = (): { _id?: string; name?: string; email?: string; role?: string } | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(ADMIN_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const openAuthenticatedFile = async (
+  endpointUrl: string,
+  downloadFilename?: string
+): Promise<void> => {
+  const token = getAuthToken();
+  const response = await fetch(endpointUrl, {
+    credentials: 'include',
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch file (${response.status})`);
+  }
+  const blob = await response.blob();
+  const objectUrl = window.URL.createObjectURL(blob);
+
+  if (downloadFilename) {
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = downloadFilename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+    return;
+  }
+
+  const popup = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+  if (!popup) {
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = 'attachment';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+  window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
+};

@@ -30,10 +30,23 @@ const productSchema = z.object({
     name: z.string().trim().min(2, "Name must be at least 2 characters"),
     sku: z.string().trim().min(2, "SKU must be at least 2 characters"),
     category: z.string().trim().min(2, "Category is required"),
+    subcategory: z.string().trim().optional(),
+    productCollection: z.string().trim().optional(),
+    collection: z.string().trim().optional(),
     purity: z.string().trim().min(2, "Purity is required"),
     weight: z.coerce.number().positive("Weight must be greater than 0"),
-    makingCharges: z.coerce.number().min(0, "Making charges cannot be negative")
-  }).passthrough()
+    makingCharges: z.coerce.number().min(0, "Making charges cannot be negative"),
+    gst: z.coerce.number().min(0).max(100).optional(),
+    diamondCarat: z.coerce.number().min(0).optional(),
+    diamondValue: z.coerce.number().min(0).optional(),
+    price: z.coerce.number().min(0).optional(),
+    stock: z.coerce.number().int().min(0).optional(),
+    description: z.string().optional(),
+    status: z.string().optional(),
+    isFavorite: z.union([z.boolean(), z.string()]).optional(),
+    variants: z.union([z.string(), z.array(z.any())]).optional(),
+    keepImages: z.union([z.string(), z.array(z.any())]).optional(),
+  })
 });
 
 // Order creation schema (Customer checkout)
@@ -109,13 +122,17 @@ const settingsSchema = z.object({
       silver: z.number().positive().optional(),
       diamond: z.number().min(0).optional(),
       lockDurationMinutes: z.number().min(1).optional()
-    }).passthrough().optional(),
+    }).optional(),
     businessInfo: z.object({
       businessName: z.string().optional(),
       tagline: z.string().optional(),
+      logo: z.string().optional(),
       address: z.string().optional(),
       phone: z.string().optional(),
       email: z.string().email().optional(),
+      gstin: z.string().optional(),
+      pan: z.string().optional(),
+      gstRate: z.number().min(0).max(100).optional(),
       bankDetails: z.object({
         accountName: z.string().optional(),
         accountNumber: z.string().optional(),
@@ -124,13 +141,22 @@ const settingsSchema = z.object({
         upiId: z.string().optional(),
         qrCodeUrl: z.string().optional()
       }).optional()
-    }).passthrough().optional(),
+    }).optional(),
     notifications: z.object({
       newOrders: z.boolean().optional(),
       lowStock: z.boolean().optional(),
       customerMessages: z.boolean().optional()
-    }).passthrough().optional()
-  }).passthrough()
+    }).optional()
+  })
+});
+
+// Contact form schema
+const contactSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
+    email: z.string().trim().email("Valid email address is required").toLowerCase(),
+    message: z.string().trim().min(5, "Message must be at least 5 characters").max(2000)
+  })
 });
 
 module.exports = {
@@ -142,5 +168,6 @@ module.exports = {
   verifyPaymentSchema,
   appointmentSchema,
   settingsSchema,
-  userUpdateSchema
+  userUpdateSchema,
+  contactSchema
 };

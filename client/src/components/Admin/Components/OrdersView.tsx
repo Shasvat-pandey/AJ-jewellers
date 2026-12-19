@@ -21,7 +21,7 @@ import {
   Navigation,
 } from "lucide-react";
 import { useToast } from "../../../components/Common/context/ToastContext";
-import { API_URL, getAdminToken, getAuthToken } from "../../../utils/api";
+import { API_URL, getAdminToken, getAuthToken, openAuthenticatedFile } from "../../../utils/api";
 import GoogleDeliveryMap from "../../Common/GoogleDeliveryMap";
 
 export default function OrdersView() {
@@ -951,15 +951,23 @@ export default function OrdersView() {
                               </p>
                             </div>
                           </div>
-                          <a
-                            href={`${API_URL}/orders/${selectedOrder._id}/payment-evidence/${ev.filename}${getAuthToken() ? `?token=${getAuthToken()}` : ''}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#C9A24B] hover:text-[#4A0E1B] font-jost text-[11px] uppercase tracking-wider flex items-center gap-1 font-semibold ml-2 shrink-0"
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await openAuthenticatedFile(
+                                  `${API_URL}/orders/${selectedOrder._id}/payment-evidence/${encodeURIComponent(ev.filename)}`
+                                );
+                              } catch (err) {
+                                console.error("Failed to open evidence:", err);
+                                showToast("Failed to load payment evidence.", "error");
+                              }
+                            }}
+                            className="text-[#C9A24B] hover:text-[#4A0E1B] font-jost text-[11px] uppercase tracking-wider flex items-center gap-1 font-semibold ml-2 shrink-0 cursor-pointer"
                           >
                             <ExternalLink size={12} />
                             View Proof
-                          </a>
+                          </button>
                         </div>
                       ))}
                     </div>

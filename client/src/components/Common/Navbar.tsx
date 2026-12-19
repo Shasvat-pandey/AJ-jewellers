@@ -481,7 +481,7 @@ export default function Navbar() {
         </div>
 
         <div className="px-8 pb-10 shrink-0 border-t border-[#C9A24B]/30 pt-6">
-          <a href="tel:+910000000000" className="inline-flex items-center gap-3 text-[#C9A24B] hover:text-[#F3E9D8] transition-colors cursor-pointer">
+          <a href="tel:+919876543210" className="inline-flex items-center gap-3 text-[#C9A24B] hover:text-[#F3E9D8] transition-colors cursor-pointer">
             <Phone size={18} strokeWidth={1.5} />
             <span className="text-[11px] font-jost font-semibold tracking-[0.15em] uppercase">
               Call the Boutique
