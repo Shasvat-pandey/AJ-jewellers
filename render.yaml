@@ -1,4 +1,4 @@
-# Render Blueprint Specification for AJ Jewellers Backend API (Frontend hosted on Vercel)
+# Render Blueprint Specification for AJ Jewellers Backend API (Free Tier; Frontend on Vercel)
 # https://render.com/docs/blueprint-spec
 
 services:
@@ -7,7 +7,7 @@ services:
     name: aj-jewellers-api
     runtime: node
     rootDir: server
-    plan: starter # Starter plan required for persistent /var/data disk
+    plan: free # Free tier (ephemeral filesystem; files in /tmp reset on sleep/restart)
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /health
@@ -32,10 +32,6 @@ services:
       - key: NOREPLY_EMAIL
         value: no-reply@ajjewellers.in
       - key: UPLOADS_DIR
-        value: /var/data/uploads
+        value: /tmp/aj-uploads
       - key: ARCHIVES_DIR
-        value: /var/data/archives
-    disk:
-      name: aj-jewellers-storage
-      mountPath: /var/data
-      sizeGB: 10
+        value: /tmp/aj-archives
