@@ -273,15 +273,16 @@ async function startServer() {
 
     // Global Error Handler - Never leak stack traces in production
     app.use((err, req, res, next) => {
-      console.error('Unhandled Application Error:', err.message);
-      if (process.env.NODE_ENV !== 'production' && err.stack) {
+      const status = err?.status || err?.statusCode || 500;
+      const errMsg = err?.message || 'Unexpected error';
+      console.error('Unhandled Application Error:', errMsg);
+      if (process.env.NODE_ENV !== 'production' && err?.stack) {
         console.error(err.stack);
       }
-      res.status(err.status || 500).json({
+      const exposeMessage = process.env.NODE_ENV !== 'production' || (status >= 400 && status < 500) || status === 502;
+      res.status(status).json({
         success: false,
-        message: process.env.NODE_ENV === 'production' 
-          ? 'Internal server error. Please try again later.' 
-          : err.message
+        message: exposeMessage ? errMsg : 'Internal server error. Please try again later.'
       });
     });
 

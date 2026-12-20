@@ -1,13 +1,16 @@
-const { Readable } = require('stream');
 const cloudinary = require('cloudinary').v2;
 
 let configured = false;
 
+function cleanEnv(val) {
+  return String(val || '').trim().replace(/^['"]|['"]$/g, '');
+}
+
 function isCloudinaryEnabled() {
   return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
+    cleanEnv(process.env.CLOUDINARY_CLOUD_NAME) &&
+      cleanEnv(process.env.CLOUDINARY_API_KEY) &&
+      cleanEnv(process.env.CLOUDINARY_API_SECRET)
   );
 }
 
@@ -17,9 +20,9 @@ function ensureConfigured() {
   }
   if (!configured) {
     cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
+      cloud_name: cleanEnv(process.env.CLOUDINARY_CLOUD_NAME),
+      api_key: cleanEnv(process.env.CLOUDINARY_API_KEY),
+      api_secret: cleanEnv(process.env.CLOUDINARY_API_SECRET),
       secure: true,
     });
     configured = true;
@@ -29,11 +32,26 @@ function ensureConfigured() {
 function uploadBuffer(buffer, options = {}) {
   ensureConfigured();
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      const msg = err?.message || err?.error?.message || 'Cloudinary upload failed';
+      console.error('[Cloudinary] Upload error:', msg);
+      const wrapped = new Error(`Cloud media upload failed: ${msg}`);
+      wrapped.statusCode = 502;
+      wrapped.status = 502;
+      reject(wrapped);
+    };
+
     const uploadStream = cloudinary.uploader.upload_stream(options, (error, result) => {
-      if (error) return reject(error);
+      if (error) return fail(error);
+      if (settled) return;
+      settled = true;
       resolve(result);
     });
-    Readable.from(buffer).pipe(uploadStream);
+    uploadStream.on('error', fail);
+    uploadStream.end(buffer);
   });
 }
 

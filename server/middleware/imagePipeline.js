@@ -97,8 +97,18 @@ async function imagePipeline(req, res, next) {
     next();
   } catch (err) {
     for (const w of written) deleteImageVariants(w);
-    err.statusCode = err.statusCode || 400;
-    next(err);
+    const code = err?.status || err?.statusCode || 400;
+    console.error('[imagePipeline] Upload failed:', err?.message || err);
+    if (err && typeof err === 'object') {
+      err.statusCode = code;
+      err.status = code;
+      next(err);
+    } else {
+      const wrapped = new Error(String(err || 'Media processing failed.'));
+      wrapped.statusCode = code;
+      wrapped.status = code;
+      next(wrapped);
+    }
   }
 }
 
