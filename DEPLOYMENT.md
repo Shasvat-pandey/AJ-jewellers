@@ -1,145 +1,91 @@
-# AJ Jewellers — Render Production Deployment Guide
+# AJ Jewellers — Production Deployment Guide (Vercel + Render + Cloudinary)
 
-This document provides complete, production-grade instructions for deploying the **AJ Jewellers** MERN stack application on [Render](https://render.com).
+AJ Jewellers runs in a **free (`$0/month`) split-cloud architecture**:
 
----
-
-## 1. Architecture Overview on Render
-
-AJ Jewellers is structured as a decoupled two-tier production architecture:
-
-| Component | Render Service Type | Root Directory | Build Command | Start / Publish |
-|---|---|---|---|---|
-| **Backend API** | **Web Service** (Node) | `server` | `npm install` | `npm start` (or `node server.js`) |
-| **Frontend UI** | **Static Site** | `client` | `npm install && npm run build` | `./dist` |
+- **Frontend:** Vercel (`client/`, configured by [client/vercel.json](./client/vercel.json))
+- **Backend API:** Render Web Service (`server/`, configured by [render.yaml](./render.yaml) using `plan: free`)
+- **Database:** MongoDB Atlas (`M0` cluster)
+- **Media & Receipts:** Cloudinary (`aj-jewellers/products` public CDN + `aj-jewellers/evidence` `authenticated` private assets)
 
 ```
-[ Browser / Client ]
-        │
-        ├──────────────────────► [ Render Static Site: aj-jewellers-web ]
-        │                        (Vite React 19 SPA, Tailwind v4, SPA Rewrites)
-        │
-        └─────── /api/* ───────► [ Render Web Service: aj-jewellers-api ]
-                                 (Express 5, JWT Auth, Sharp Media Pipeline)
-                                        │
-                                        ├──────► [ MongoDB Atlas (TLS 1.3) ]
-                                        │
-                                        └──────► [ Render Persistent Disk: /var/data/uploads ]
+[ Browser ] ──HTTPS──▶ [ Vercel CDN: https://aj-jewellers.vercel.app ]
+    │
+    └──REST API + Bearer/Cookie──▶ [ Render API: https://aj-jewellers-api.onrender.com ]
+                                         ├──▶ [ MongoDB Atlas (TLS) ]
+                                         ├──▶ [ Cloudinary (Images/Videos/Evidence) ]
+                                         └──▶ [ Gmail SMTP (OTP, Invoices, Alerts) ]
 ```
 
 ---
 
-## 2. Prerequisites
+## 1. Prerequisites
 
-1. **GitHub Repository:** The project repository must be pushed to GitHub.
-2. **MongoDB Atlas Account:** An active MongoDB Atlas cluster (M0 free or M10+).
-3. **Render Account:** An account on [render.com](https://render.com).
-
----
-
-## 3. MongoDB Atlas Configuration (Crucial)
-
-Render uses dynamic IP address pools on both free and standard instances. If you do not configure network access, your backend will fail to connect with a `connection timeout` error.
-
-1. Log in to [MongoDB Atlas Console](https://cloud.mongodb.com).
-2. In the left navigation, go to **Security** ➔ **Network Access**.
-3. Click **Add IP Address**.
-4. Select **Allow Access from Anywhere** (`0.0.0.0/0`).
-5. Confirm that your database user has read/write privileges on the `aj-jewellers` database.
-6. Copy your connection string:
-   ```
-   mongodb+srv://<username>:<password>@cluster0.hbczv7d.mongodb.net/aj-jewellers?retryWrites=true&w=majority
-   ```
+1. **MongoDB Atlas:** Cluster active, database user with `readWrite` role on `aj-jewellers`, and Network Access allowing Render (`0.0.0.0/0` on dynamic free instances).
+2. **Cloudinary Account:** Free account with `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` copied from **Settings -> API Keys**.
+3. **Gmail App Password:** 2FA enabled on sender Gmail account and a 16-character App Password created for `EMAIL_PASS`.
+4. **Google Maps Key (Optional):** `VITE_GOOGLE_MAPS_API_KEY` is optional. When omitted, [GoogleDeliveryMap.tsx](./client/src/components/Common/GoogleDeliveryMap.tsx) automatically renders the built-in interactive Leaflet map.
 
 ---
 
-## 4. Step-by-Step Render Deployment
+## 2. Backend Deployment on Render (Blueprint)
 
-### Method A: One-Click Blueprint Deployment (Recommended)
+[render.yaml](./render.yaml) configures `aj-jewellers-api` (`rootDir: server`, `plan: free`, `healthCheckPath: /health`).
 
-The repository includes a ready-to-use [`render.yaml`](./render.yaml) file:
+1. In [Render Dashboard](https://dashboard.render.com), click **New + -> Blueprint** and connect `Shasvat-pandey/AJ-jewellers`.
+2. Fill in the required `sync: false` environment variables:
+   - `MONGODB_URI`: Atlas `mongodb+srv://...` URI (no surrounding quotes)
+   - `CLIENT_URL`: Your Vercel URL (`https://aj-jewellers.vercel.app`, comma-separated if adding custom domains, **no trailing slash**)
+   - `EMAIL_USER` & `EMAIL_PASS`: Gmail sender and App Password
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   - `SERVER_URL`: *(Optional)* Leave blank unless attaching a custom API domain — Render automatically supplies `RENDER_EXTERNAL_URL`.
+3. `JWT_SECRET` (`generateValue: true`), `NODE_ENV=production`, `PORT=10000`, `UPLOADS_DIR=/tmp/aj-uploads`, and `ARCHIVES_DIR=/tmp/aj-archives` are auto-configured.
+4. Click **Apply** and wait until status shows **Live**.
 
-1. In your Render Dashboard, click **New +** ➔ **Blueprint**.
-2. Select your `AJ-JEWELLERS-PROJECT` repository.
-3. Render will automatically detect both the backend (`aj-jewellers-api`) and frontend (`aj-jewellers-web`) services, wire their environment variables, and configure disk storage.
-4. Fill in the required secrets (`MONGODB_URI`, `EMAIL_USER`, `EMAIL_PASS`, `VITE_GOOGLE_MAPS_API_KEY`).
-5. Click **Apply**.
-
----
-
-### Method B: Manual Service Setup
-
-#### Step 1: Deploy Backend Web Service (`aj-jewellers-api`)
-
-1. In Render Dashboard, click **New +** ➔ **Web Service**.
-2. Connect your GitHub repository.
-3. Configure the service settings:
-   - **Name:** `aj-jewellers-api`
-   - **Region:** Singapore / Frankfurt / Oregon (select region closest to your users)
-   - **Root Directory:** `server`
-   - **Environment:** `Node`
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
-   - **Health Check Path:** `/health`
-4. Add **Environment Variables** in the Environment tab:
-   | Variable | Value | Notes |
-   |---|---|---|
-   | `NODE_ENV` | `production` | Enables production security and error masking |
-   | `PORT` | `10000` | Render binds traffic to this port |
-   | `MONGODB_URI` | `mongodb+srv://...` | Your MongoDB Atlas connection URI |
-   | `JWT_SECRET` | *32+ random characters* | Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-   | `CLIENT_URL` | `https://aj-jewellers-web.onrender.com` | URL of your frontend static site (comma-separated if multiple) |
-   | `EMAIL_USER` | `your-email@gmail.com` | Transporter email for customer invoices & booking alerts |
-   | `EMAIL_PASS` | `your-app-password` | Gmail App Password or SMTP key |
-   | `NOREPLY_EMAIL` | `no-reply@ajjewellers.in` | Store notification sender |
-   | `UPLOADS_DIR` | `/var/data/uploads` | Path to persistent disk |
-5. Add a **Persistent Disk** (Starter plan & above):
-   - **Name:** `aj-jewellers-uploads`
-   - **Mount Path:** `/var/data/uploads`
-   - **Size:** `10 GB`
-6. Click **Create Web Service**. Wait for the initial build and verify logs show:
-   ```
-   ✅ MongoDB Connected Successfully
-   🚀 AJ Jewellers server running on port 10000
-   ```
-7. Copy your backend service URL (e.g. `https://aj-jewellers-api.onrender.com`).
+> **Important Note on Render Free Tier:** Local container storage (`/tmp`) resets on restarts/sleep. Because Cloudinary handles product media, videos, review photos, and payment receipts, and `/api/orders/:id/invoice` regenerates PDF invoices dynamically from MongoDB, zero critical user data depends on `/tmp`. *(Note: `/api/orders/admin/export-archive` ZIP attachments only bundle PDFs generated during the active container uptime, while CSV records pull full 4-month data from MongoDB.)*
 
 ---
 
-#### Step 2: Deploy Frontend Static Site (`aj-jewellers-web`)
+## 3. Frontend Deployment on Vercel
 
-1. In Render Dashboard, click **New +** ➔ **Static Site**.
-2. Connect your GitHub repository.
-3. Configure the settings:
-   - **Name:** `aj-jewellers-web`
-   - **Root Directory:** `client`
-   - **Build Command:** `npm install && npm run build`
-   - **Publish Directory:** `./dist`
-4. Add **Environment Variables**:
-   | Variable | Value | Notes |
-   |---|---|---|
-   | `VITE_API_BASE` | `https://aj-jewellers-api.onrender.com` | Your deployed backend URL (No trailing slash) |
-   | `VITE_GOOGLE_MAPS_API_KEY` | *Your Google Maps API key* | Optional: for boutique map locator |
-5. **CRITICAL: Configure SPA Routing Rewrite Rule**:
-   - In your Static Site dashboard, navigate to **Redirects / Rewrites**.
-   - Click **Add Rule**:
-     - **Type:** `Rewrite`
-     - **Source:** `/*`
-     - **Destination:** `/index.html`
-   > ⚠️ **Without this rule**, reloading any route like `/collections` or `/account` will return a 404 error!
-6. Click **Create Static Site**.
+[client/vercel.json](./client/vercel.json) configures Vite (`npm run build` -> `dist`), SPA rewrites (`/(.*) -> /index.html`), and immutable caching for `/assets/(.*)`. [client/.vercelignore](./client/.vercelignore) excludes `node_modules`, `dist`, and `.env*`.
+
+### Option A: GitHub Integration (Vercel Dashboard)
+1. Click **Add New -> Project** in [Vercel](https://vercel.com) and import `Shasvat-pandey/AJ-jewellers`.
+2. Set **Root Directory** to `client`.
+3. Add **Environment Variable**:
+   - `VITE_API_BASE` = `https://aj-jewellers-api.onrender.com` *(exact Render URL, no trailing `/`)*
+4. Click **Deploy**.
+
+### Option B: Vercel CLI (When Vercel & GitHub Use Separate Accounts)
+```powershell
+npx vercel login
+npx vercel deploy --cwd client --project aj-jewellers --yes --prod --build-env VITE_API_BASE=https://aj-jewellers-api.onrender.com
+```
+Persist `VITE_API_BASE` in **Vercel -> Project Settings -> Environment Variables (Production)** so subsequent dashboard redeploys keep the value.
 
 ---
 
-## 5. Post-Deployment Verification Checklist
+## 4. Keep Render Free Awake (Eliminate Cold-Start Delays)
 
-| Check | Action | Expected Result |
-|---|---|---|
-| **Health Check** | Visit `https://<api-url>/health` | `{"status":"ok","service":"aj-jewellers-api","database":"connected"}` |
-| **Store Settings** | Visit `https://<api-url>/api/settings` | Returns store metadata, bullion rates, and business info |
-| **Catalog API** | Visit `https://<api-url>/api/products` | Returns JSON catalog list |
-| **SPA Landing** | Visit `https://<web-url>/` | Landing page renders with intro splash and hero carousel |
-| **SPA Deep Links** | Refresh `https://<web-url>/collections` | Page reloads cleanly without 404 |
-| **CORS Policy** | Check Network tab in DevTools | API calls succeed with `Access-Control-Allow-Origin: https://<web-url>` |
-| **User Authentication** | Register a test account / Log in | Receives JWT token, updates profile cleanly |
-| **Payment & Invoices** | Place an order and download invoice | Generates valid branded PDF invoice via `/api/orders/:id/invoice` |
+Render Free spins down after 15 minutes with no external inbound requests.
+1. Create a free monitor on [UptimeRobot](https://uptimerobot.com) or `cron-job.org`.
+2. Set **HTTP(S)** monitor URL to `https://aj-jewellers-api.onrender.com/health` every **5 minutes**.
+3. Ensure only one Free Web Service runs in the Render workspace (750 free hours/month covers `31 days x 24h = 744h`).
+
+---
+
+## 5. Initial Admin Bootstrap (New Databases Only)
+
+If deploying against a fresh empty database, run once locally against `MONGODB_URI`:
+```bash
+cd server
+ADMIN_INITIAL_EMAIL="admin@ajjewellers.in" ADMIN_INITIAL_PASSWORD="StrongUniquePassword#2026" node seedAdmin.js
+```
+
+---
+
+## 6. Post-Deployment Verification
+
+- `GET https://aj-jewellers-api.onrender.com/health` -> `{"status":"ok","database":"connected"}`
+- Storefront (`https://aj-jewellers.vercel.app`) loads products, rates, and deep links (`/collections`, `/about`, `F5` refresh) with `0` CORS errors.
+- Admin login at `/admin-loginxyz` saves and updates products cleanly with `https://res.cloudinary.com/...` image URLs.

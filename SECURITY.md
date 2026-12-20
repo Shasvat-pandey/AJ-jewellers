@@ -1,34 +1,44 @@
-# AJ Jewellers — Application Security Policy & Remediation Report
+# AJ Jewellers — Application Security Policy & Controls
 
 ## 1. Security Architecture Overview
 
-This document details the security posture and comprehensive remediation executed on the AJ Jewellers platform. All vulnerabilities identified during the pre-deployment audit have been resolved.
+AJ Jewellers enforces defense-in-depth across client state separation, request validation, authentication, media handling, and deployment configuration. All original pre-deployment controls (`SEC-01`–`SEC-16`) plus the full post-audit hardening pass are active in `main`.
 
 ---
 
-## 2. Audit Remediation Matrix (SEC-01 through SEC-16)
+## 2. Core Controls Matrix (`SEC-01` through `SEC-16`)
 
-| Finding ID | Title | Remediation Summary | Status |
+| ID | Control | Implementation | Status |
 |---|---|---|---|
-| **SEC-01** | Broken Razorpay Service Exports | Razorpay integration decommissioned completely; `/api/payment` endpoints return HTTP 410 Gone; `razorpay.js` safely stubbed. | **RESOLVED** |
-| **SEC-02** | Client-Forged Payment Status | Removed all client-controlled payment status flags. Orders are forced to `Pending` at creation. Only authenticated admins via `PUT /api/orders/:id/verify-payment` can certify payment. | **RESOLVED** |
-| **SEC-03** | Client-Controlled Price & Gold Rate Bypass | Server-authoritative calculation in `POST /api/orders`. Product prices, weights, making charges, and GST are verified against database records. Expired rate locks are rejected. | **RESOLVED** |
-| **SEC-04** | Broken Object-Level Authorization (BOLA) | `PUT /api/users/:id` enforces that a user can only edit their own allowed profile fields (name, phone, address). Role/status elevation is strictly restricted to admins. | **RESOLVED** |
-| **SEC-05** | Hardcoded Secrets & Missing .gitignore | Removed hardcoded email passwords from code. Added `.gitignore` in root and server. Created sanitized `.env.example` templates. | **RESOLVED** |
-| **SEC-06** | Wildcard CORS with Credentials | Replaced reflected wildcard origin with an explicit allowlist matching `CLIENT_URL` / `ALLOWED_ORIGINS` and trusted local dev origins. | **RESOLVED** |
-| **SEC-07** | Dev Backdoors & Static OTP Bypass | Removed `/dev/delete-by-email` and `/dev/make-admin`. Removed hardcoded `'123456'` OTP bypass from registration flow. | **RESOLVED** |
-| **SEC-08** | Weak / Missing JWT Secret | Mandatory startup validation: Server verifies `JWT_SECRET` exists, and in production enforces minimum length of 32 characters, refusing to start with weak/default secrets. | **RESOLVED** |
-| **SEC-09** | External Appointment Data Exfiltration | Removed `formsubmit.co` redirect. Replaced with internal `Appointment` model and secure `POST /api/appointments` API with server validation. | **RESOLVED** |
-| **SEC-10** | Missing Frontend Admin Route Guard | Created `AdminRoute.tsx` wrapper for `/admin-dashboard`. Backend independently enforces `protect` and `admin` on all administrative APIs. | **RESOLVED** |
-| **SEC-11** | Sensitive Data in Audit Logs | Implemented payload sanitization in `auditMiddleware.js`. Passwords, OTPs, JWT tokens, and card details are redacted from logs and audit records. | **RESOLVED** |
-| **SEC-12** | Default Administrator Credentials | Removed hardcoded `admin123` default password from `seedAdmin.js`. Requires strong `ADMIN_INITIAL_PASSWORD` supplied through protected environment variables. | **RESOLVED** |
-| **SEC-13** | Ephemeral & Public Evidence Storage | Separated private evidence from public product media. Payment evidence stored in `server/uploads/evidence/` with direct public access blocked; streamed exclusively to authorized admins via `GET /api/orders/:id/payment-evidence/:filename`. | **RESOLVED** |
-| **SEC-14** | Debug Invoice Endpoint Information Leak | Removed `/api/orders/:id/invoice/debug` and test routes leaking internal system traces and paths. | **RESOLVED** |
-| **SEC-15** | Missing Admin Authorization Token | Standardized frontend auth utilities in `api.ts` (`authHeaders`, `authFetch`, `getAuthToken`). Admin login persists token and sends `Authorization: Bearer <token>` on all requests. | **RESOLVED** |
-| **SEC-16** | Unconditional DNS Overrides | Made DNS overrides configurable via `DNS_SERVERS` environment variable with graceful fallback in development. | **RESOLVED** |
+| **SEC-01** | Decommissioned Online Payment Gateways | `/api/payment/*` returns `HTTP 410 Gone`; `server/services/razorpay.js` safely stubbed. | **ACTIVE** |
+| **SEC-02** | Server-Forced Unpaid Initial Orders | Order creation forces `paymentStatus: 'Pending'`; `orderSchema` strips client payment forgery fields. Only admins verify payment via `PUT /api/orders/:id/verify-payment`. | **ACTIVE** |
+| **SEC-03** | Server-Authoritative Pricing & Rate Lock | `POST /api/orders` computes metal rates, making charges, diamond values, and GST solely from MongoDB records; expired gold-rate locks are rejected (`400`). | **ACTIVE** |
+| **SEC-04** | BOLA & Privilege-Escalation Prevention | `PUT /api/users/:id` restricts edits to self or admin; only admins can modify `role` or `status`. | **ACTIVE** |
+| **SEC-05** | Secret & Environment Hygiene | Zero credentials in Git; `.gitignore` and `.vercelignore` block `.env*`; sanitized `.env.example` templates provided. | **ACTIVE** |
+| **SEC-06** | Strict CORS Allowlist | Origin must match `CLIENT_URL` / `ALLOWED_ORIGINS` (`localhost`/tunnel domains permitted only when `NODE_ENV !== 'production'`). Allows `GET, POST, PUT, PATCH, DELETE, OPTIONS` with `credentials: true`. | **ACTIVE** |
+| **SEC-07** | No Dev Backdoors / Static OTPs | OTPs are 6-digit CSPRNG codes hashed with `bcryptjs` and TTL-indexed (`600s`); rate limited in production. | **ACTIVE** |
+| **SEC-08** | Startup `JWT_SECRET` Enforcement | Server refuses startup if `JWT_SECRET` is missing, or `< 32` characters in production. | **ACTIVE** |
+| **SEC-09** | Internal Appointment Pipeline | Private viewing requests persist internally (`POST /api/appointments`) with Zod validation and rate limiting. | **ACTIVE** |
+| **SEC-10** | Admin Route & API RBAC | Frontend `AdminRoute.tsx` guards UI rendering; every admin API independently verifies JWT + `role === 'admin'`. | **ACTIVE** |
+| **SEC-11** | Sanitized Admin Audit Logs | `auditMiddleware.js` persists admin write operations while redacting `password`, `token`, `otp`, `secret`, `creditCard`, `authorization`, and SMTP credentials. | **ACTIVE** |
+| **SEC-12** | Strong Admin Bootstrap Policy | `seedAdmin.js` rejects weak/short passphrases (`< 10` chars or defaults) and requires `ADMIN_INITIAL_PASSWORD` via env. | **ACTIVE** |
+| **SEC-13** | Private Payment Evidence Storage | Public static `/uploads/evidence` access returns `403`. Receipts upload via memory to Cloudinary (`type: 'authenticated'`) or private disk and stream solely via `protect, admin` `GET /api/orders/:id/payment-evidence/:filename`. | **ACTIVE** |
+| **SEC-14** | Production Error Masking | Internal `500` database/stack traces are masked in production (`safeErrorMessage`); only safe `4xx` / `502` upload diagnostics surface cleanly. | **ACTIVE** |
+| **SEC-15** | Admin / Customer Session Separation | Frontend isolates `aj_admin_token` / `aj_admin_user` from `aj_jewellers_token` / `aj_jewellers_user` (`client/src/utils/api.ts`). | **ACTIVE** |
+| **SEC-16** | Configurable DNS Resolution | `DNS_SERVERS` env override in production; dev fallback (`8.8.8.8`, `8.8.4.4`) active only outside production. | **ACTIVE** |
 
 ---
 
-## 3. Reporting a Vulnerability
+## 3. Post-Audit Security Hardening
 
-If you discover any security concern, please send a detailed disclosure to `security@ajjewellers.in`. We commit to acknowledging receipt within 24 hours and deploying fixes within 72 hours.
+- **Eliminated URL Query JWTs:** Removed `req.query.token` acceptance from `server/middleware/authMiddleware.js`; invoice PDFs, payment evidence, and admin archive ZIPs now fetch via `Authorization: Bearer` headers (`openAuthenticatedFile` in `client/src/utils/api.ts`).
+- **Authenticated Activity Sync & Contact Rate Limiting:** `POST /api/newsletter/sync-activity` requires `protect`, `subscribeLimiter`, Zod `syncActivitySchema`, and derives target email strictly from `req.user.email`. `POST /api/users/contact` applies `contactLimiter` + `contactSchema`.
+- **ReDoS & HTML Injection Defenses:** Replaced deprecated `xss-clean` with explicit shared helpers in `server/utils/sanitize.js` (`escapeRegex`, `escapeHtml`, `safeErrorMessage`) applied across MongoDB `$regex` filters and every transactional/newsletter HTML email template.
+- **Least-Privilege Schema & Allowlisting:** Removed `.passthrough()` from Zod schemas (`server/validators/schema.js`) and added explicit field allowlists (`pickProductFields` in `productRoutes.js`, explicit object picks in `settingsRoutes.js`).
+- **Dependency Hygiene:** Patched `server/` (`mongoose@9.13.6`, `mongodb@7.9.1`, `cross-spawn@7.1.2` -> `0` critical/high advisories) and `client/` (`vite@8.4.4`, `react-router@7.18.8`, `eslint@10.17.0` -> `0` vulnerabilities).
+
+---
+
+## 4. Reporting a Vulnerability
+
+Report security findings privately to `security@ajjewellers.in`. Do not post live credentials, `.env` files, or API secrets in GitHub issues or screenshots; rotate affected credentials immediately in MongoDB Atlas, Gmail, Cloudinary, and Render if accidental exposure occurs.

@@ -1,46 +1,45 @@
-# AJ Jewellers — Automated & Manual Testing Specification
+# AJ Jewellers — Automated & Manual Testing Guide
 
-## 1. Automated Test Suite
+## 1. Automated Verification Commands
 
-A comprehensive test suite is located in `server/test/payment.test.js` validating critical business logic, security controls, and edge cases.
+### Backend Security & Contract Suite (`server/test/payment.test.js`)
+Validates `SEC-01`–`SEC-16` assertions, Zod schemas (`orderSchema`, `verifyPaymentSchema`, `appointmentSchema`, `userUpdateSchema`), server-authoritative jewellery pricing, gold rate lock expiry, CORS allowlisting, audit log redaction, and idempotent order cancellation restock (`13` tests):
 
-### Test Coverage Areas
-1. **Server-Authoritative Pricing (SEC-03, FT-05):**
-   - Verifies that tampering with `item.price` or `req.body.totalAmount` in client requests is completely discarded.
-   - Verifies dynamic calculation based on gold weight, making charges, diamond value, and GST.
-   - Verifies rejection of expired gold rate locks.
-2. **Payment Security & State Machine (SEC-02, FT-06):**
-   - Verifies that client requests with `paymentStatus: 'Paid'` are ignored, and order is strictly initialized as `Pending`.
-   - Verifies that ordinary customers cannot access `PUT /api/orders/:id/verify-payment`.
-   - Verifies that non-admins cannot upload to `POST /api/orders/:id/payment-evidence`.
-   - Verifies that uploading evidence alone leaves the order in `Awaiting Verification` or unpaid state, NOT marked `Paid`.
-   - Verifies that only authenticated admins can transition status to `Paid`.
-3. **Inventory Management & Cancellation (FT-07):**
-   - Verifies atomic stock deduction during order creation.
-   - Verifies single stock restoration upon order cancellation.
-   - Verifies idempotency (repeated cancellation calls do not restore stock multiple times).
-4. **Access Control & BOLA (SEC-04):**
-   - Verifies Customer A cannot modify Customer B's account.
-   - Verifies customers cannot assign themselves the `admin` role.
-5. **CORS & Retired Gateway Endpoints (SEC-01, SEC-06):**
-   - Verifies unauthorized origins receive CORS rejection.
-   - Verifies `/api/payment/*` endpoints return HTTP 410 Gone.
-
----
-
-## 2. Running Automated Tests
-
-```bash
-cd server
-node test/payment.test.js
+```powershell
+npm test --prefix server
 ```
 
+### Live Auth Separation & MongoDB Check (`server/test/authSeparation.test.js`)
+Connects to `MONGODB_URI` from `server/.env` and verifies `Admin`, `Customer`, and JWT role separation:
+
+```powershell
+# Optional: pass ADMIN_INITIAL_PASSWORD to also verify Test 3 password hash
+node server/test/authSeparation.test.js
+```
+
+### Backend Syntax & Audit Checks
+```powershell
+Get-ChildItem -Path server -Filter *.js -Recurse | Where-Object { $_.FullName -notmatch 'node_modules' } | ForEach-Object { node -c $_.FullName; if ($LASTEXITCODE -ne 0) { throw $_.FullName } }
+npm audit --prefix server
+```
+
+### Frontend Lint, Production Build & Audit
+```powershell
+npm run lint --prefix client
+npm run build --prefix client
+npm audit --prefix client
+```
+
+*(Note: Live DB diagnostic scripts also exist at `server/test/addressLoopAnalysis.js` and `server/test/newsletterLoopAnalysis.js` — avoid running `newsletterLoopAnalysis.js` against production Atlas since it inserts a test subscriber record.)*
+
 ---
 
-## 3. Manual Verification Checklist
+## 2. Live Pre-Release & Post-Deploy Checklist
 
-- [ ] **Checkout Page:** Navigate to `/checkout`. Verify that no Razorpay popups appear. Verify Cash and Bank Transfer options display store banking details.
-- [ ] **Admin Orders View:** Navigate to `/admin-dashboard` -> Orders. Open an order. Verify the Payment Verification & Evidence section allows receipt attachment, transaction reference input, and payment confirmation.
-- [ ] **Private Evidence Access:** Attempt to access an evidence image directly via browser URL without being logged in as admin. Verify HTTP 403 / 401 is returned.
-- [ ] **Invoice PDF:** Download invoice for an unpaid order. Verify "PAYMENT PENDING - NOT A PROOF OF PAYMENT" is stamped clearly.
-- [ ] **Internal Appointments:** Visit `/visit-us`, request an appointment. Verify submission succeeds via internal API `POST /api/appointments` and no data is sent to external services.
+- [ ] **Health & DB:** `GET https://aj-jewellers-api.onrender.com/health` returns `{"status":"ok","database":"connected"}`.
+- [ ] **CORS Enforcement:** Requests from `https://aj-jewellers.vercel.app` receive `Access-Control-Allow-Origin`; unknown origins are rejected.
+- [ ] **SPA Deep Links:** Direct navigation & browser refresh (`F5`) on `/collections`, `/account`, `/visit-us`, `/admin-loginxyz` render cleanly without 404.
+- [ ] **Media Persistence (Cloudinary):** Uploading/updating a product image or video in `/admin-dashboard` saves `https://res.cloudinary.com/...` URLs that survive backend restarts.
+- [ ] **Auth & Session Hygiene:** Customer login (`AuthModal` / `/login`) and admin login (`/admin-loginxyz`) operate independently; logout clears tokens and form state cleanly.
+- [ ] **Checkout & Invoicing:** Cash & Bank Transfer options show store bank details from `StoreSettings`, price calculations match server totals, and authenticated Blob invoice PDF downloads succeed without exposing `?token=` in URLs.
+- [ ] **Private Evidence Isolation:** Public `/uploads/evidence/*` returns `403`; admin `"View Proof"` in Orders downloads via `GET /api/orders/:id/payment-evidence/:filename` with `Authorization: Bearer`.
