@@ -181,16 +181,13 @@ async function startServer() {
     }));
 
     // SEC-13: Authenticated Admin-Only Route to securely stream private payment evidence
-    app.get('/api/orders/:id/payment-evidence/:filename', protect, admin, (req, res) => {
+    const Order = require('./models/Order');
+    const { isCloudinaryEnabled, getSignedDownloadUrl } = require('./services/cloudinaryService');
+
+    app.get('/api/orders/:id/payment-evidence/:filename', protect, admin, async (req, res) => {
       try {
         const safeFilename = path.basename(req.params.filename);
         const filePath = path.join(privateEvidenceDir, safeFilename);
-
-        if (!fs.existsSync(filePath)) {
-          return res.status(404).json({ success: false, message: 'Payment evidence file not found.' });
-        }
-
-        // Determine safe content type
         const ext = path.extname(safeFilename).toLowerCase();
         const mimeTypes = {
           '.jpg': 'image/jpeg',
@@ -199,14 +196,39 @@ async function startServer() {
           '.webp': 'image/webp',
           '.pdf': 'application/pdf'
         };
-
         const contentType = mimeTypes[ext] || 'application/octet-stream';
-        res.setHeader('Content-Type', contentType);
-        res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
-        res.setHeader('X-Content-Type-Options', 'nosniff');
 
-        const stream = fs.createReadStream(filePath);
-        stream.pipe(res);
+        // 1. Serve from local disk if present (local dev / legacy files)
+        if (fs.existsSync(filePath)) {
+          res.setHeader('Content-Type', contentType);
+          res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          return fs.createReadStream(filePath).pipe(res);
+        }
+
+        // 2. Fetch private authenticated asset from Cloudinary when stored in cloud
+        if (isCloudinaryEnabled() && mongoose.Types.ObjectId.isValid(req.params.id)) {
+          const order = await Order.findById(req.params.id).select('evidence').lean();
+          const matched = (order?.evidence || []).find((ev) => ev.filename === safeFilename);
+          if (matched && matched.cloudinaryPublicId) {
+            const signedUrl = getSignedDownloadUrl({
+              publicId: matched.cloudinaryPublicId,
+              format: matched.cloudinaryFormat || '',
+              resourceType: matched.cloudinaryResourceType || (ext === '.pdf' ? 'raw' : 'image'),
+            });
+            const upstream = await fetch(signedUrl);
+            if (!upstream.ok) {
+              return res.status(502).json({ success: false, message: 'Failed to retrieve evidence from cloud storage.' });
+            }
+            const arrayBuf = await upstream.arrayBuffer();
+            res.setHeader('Content-Type', matched.mimeType || contentType);
+            res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            return res.send(Buffer.from(arrayBuf));
+          }
+        }
+
+        return res.status(404).json({ success: false, message: 'Payment evidence file not found.' });
       } catch (err) {
         console.error('Error serving payment evidence:', err);
         res.status(500).json({ success: false, message: 'Failed to retrieve evidence file.' });

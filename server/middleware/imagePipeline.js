@@ -15,6 +15,7 @@ const {
   deleteImageVariants,
   PRODUCTS_DIR,
 } = require('../services/imageService');
+const { isCloudinaryEnabled, uploadBuffer } = require('../services/cloudinaryService');
 
 const ALLOWED_VIDEO_MIME = new Set(['video/mp4', 'video/webm']);
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -71,10 +72,21 @@ async function imagePipeline(req, res, next) {
         throw e;
       }
       const ext = v.mimetype === 'video/webm' ? '.webm' : '.mp4';
-      const name = `prod-${Date.now()}-${crypto.randomBytes(6).toString('hex')}-video${ext}`;
-      if (!fs.existsSync(PRODUCTS_DIR)) fs.mkdirSync(PRODUCTS_DIR, { recursive: true });
-      await fs.promises.writeFile(path.join(PRODUCTS_DIR, name), v.buffer);
-      const publicUrl = `/uploads/products/${name}`;
+      const baseName = `prod-${Date.now()}-${crypto.randomBytes(6).toString('hex')}-video`;
+      const name = `${baseName}${ext}`;
+      let publicUrl = '';
+      if (isCloudinaryEnabled()) {
+        const uploaded = await uploadBuffer(v.buffer, {
+          folder: 'aj-jewellers/products',
+          public_id: baseName,
+          resource_type: 'video',
+        });
+        publicUrl = uploaded.secure_url;
+      } else {
+        if (!fs.existsSync(PRODUCTS_DIR)) fs.mkdirSync(PRODUCTS_DIR, { recursive: true });
+        await fs.promises.writeFile(path.join(PRODUCTS_DIR, name), v.buffer);
+        publicUrl = `/uploads/products/${name}`;
+      }
       req.processedVideoUrls.push(publicUrl);
       written.push({ original: publicUrl });
     }

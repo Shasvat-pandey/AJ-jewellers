@@ -8,11 +8,13 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { generateInvoice } = require('../services/invoiceGenerator');
 const { protect, admin } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
 const { orderSchema, verifyPaymentSchema } = require('../validators/schema');
 const { escapeHtml, safeErrorMessage } = require('../utils/sanitize');
+const { isCloudinaryEnabled, uploadBuffer } = require('../services/cloudinaryService');
 const rateLimit = require('express-rate-limit');
 
 // Rate limiter to prevent automated order spam / inventory lock exhaustion
@@ -69,18 +71,7 @@ if (!fs.existsSync(archivesDir)) {
   fs.mkdirSync(archivesDir, { recursive: true });
 }
 
-const evidenceStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, evidenceDir);
-  },
-  filename: (req, file, cb) => {
-    // Generate safe, unguessable filename: evidence_<orderId>_<timestamp>_<random><ext>
-    const orderId = req.params.id || 'order';
-    const ext = path.extname(file.originalname).toLowerCase();
-    const randomSuffix = Math.random().toString(36).substring(2, 10);
-    cb(null, `evidence_${orderId}_${Date.now()}_${randomSuffix}${ext}`);
-  }
-});
+const evidenceStorage = multer.memoryStorage();
 
 const evidenceFilter = (req, file, cb) => {
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
@@ -700,16 +691,46 @@ router.post('/:id/payment-evidence', protect, admin, uploadEvidence.single('evid
 
     const order = await Order.findById(req.params.id);
     if (!order) {
-      // Remove uploaded file if order doesn't exist
-      fs.unlinkSync(req.file.path);
       return res.status(404).json({ success: false, message: 'Order not found.' });
     }
 
-    const safeFilename = path.basename(req.file.filename);
+    const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
+    const randomSuffix = crypto.randomBytes(4).toString('hex');
+    const safeFilename = `evidence_${order._id}_${Date.now()}_${randomSuffix}${ext}`;
+
+    let storageType = 'local';
+    let cloudinaryPublicId = '';
+    let cloudinaryFormat = '';
+    let cloudinaryResourceType = '';
+
+    if (isCloudinaryEnabled()) {
+      const resourceType = req.file.mimetype === 'application/pdf' ? 'raw' : 'image';
+      const basePublicId = resourceType === 'raw' ? safeFilename : path.basename(safeFilename, ext);
+      const uploaded = await uploadBuffer(req.file.buffer, {
+        folder: 'aj-jewellers/evidence',
+        public_id: basePublicId,
+        resource_type: resourceType,
+        type: 'authenticated',
+      });
+      storageType = 'cloudinary';
+      cloudinaryPublicId = uploaded.public_id;
+      cloudinaryFormat = uploaded.format || '';
+      cloudinaryResourceType = uploaded.resource_type || resourceType;
+    } else {
+      if (!fs.existsSync(evidenceDir)) {
+        fs.mkdirSync(evidenceDir, { recursive: true });
+      }
+      await fs.promises.writeFile(path.join(evidenceDir, safeFilename), req.file.buffer);
+    }
+
     const evidenceItem = {
       originalName: req.file.originalname,
       filename: safeFilename,
       path: `/api/orders/${order._id}/payment-evidence/${safeFilename}`,
+      storageType,
+      cloudinaryPublicId,
+      cloudinaryFormat,
+      cloudinaryResourceType,
       mimeType: req.file.mimetype,
       size: req.file.size,
       uploadedAt: new Date(),

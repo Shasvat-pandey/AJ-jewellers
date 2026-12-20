@@ -14,6 +14,13 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const sharp = require('sharp');
+const {
+  isCloudinaryEnabled,
+  uploadBuffer,
+  buildResponsiveImageUrls,
+  parseCloudinaryUrl,
+  deleteAsset,
+} = require('./cloudinaryService');
 
 const BASE_UPLOADS_DIR = process.env.UPLOADS_DIR || path.join(__dirname, '..', 'uploads');
 const PRODUCTS_DIR = path.join(BASE_UPLOADS_DIR, 'products');
@@ -146,6 +153,28 @@ async function processProductImage(file, altText = '') {
   } else {
     masterPipeline = masterPipeline.png({ compressionLevel: 9 });
   }
+
+  if (isCloudinaryEnabled()) {
+    const { data: masterBuf, info: masterInfo } = await masterPipeline.toBuffer({
+      resolveWithObject: true,
+    });
+    const uploaded = await uploadBuffer(masterBuf, {
+      folder: 'aj-jewellers/products',
+      public_id: `${base}-original`,
+      resource_type: 'image',
+    });
+    const urls = buildResponsiveImageUrls(uploaded.public_id, uploaded.secure_url);
+    return {
+      ...urls,
+      alt: String(altText || '').slice(0, 200),
+      width: masterInfo.width || meta.width,
+      height: masterInfo.height || meta.height,
+      format: masterExt === '.jpg' ? 'jpeg' : 'png',
+      size: masterInfo.size || masterBuf.length,
+    };
+  }
+
+  ensureDir(PRODUCTS_DIR);
   await masterPipeline.toFile(path.join(PRODUCTS_DIR, masterFile));
 
   // --- WebP variants (fit inside, never crop, never stretch) ---
@@ -181,9 +210,20 @@ async function processProductImage(file, altText = '') {
 /** Delete every stored file belonging to an image object (orphan cleanup). */
 function deleteImageVariants(img) {
   if (!img) return;
-  const files = [img.original, img.thumbnail, img.medium, img.large]
-    .filter(Boolean)
+  const rawUrls = [img.original, img.thumbnail, img.medium, img.large].filter(Boolean);
+  const deletedCloudIds = new Set();
+
+  const files = rawUrls
     .map((url) => {
+      const parsedCloud = parseCloudinaryUrl(url);
+      if (parsedCloud) {
+        const key = `${parsedCloud.resourceType}:${parsedCloud.publicId}`;
+        if (!deletedCloudIds.has(key)) {
+          deletedCloudIds.add(key);
+          deleteAsset(parsedCloud);
+        }
+        return null;
+      }
       // Only ever delete inside our own uploads dir (path traversal guard)
       const rel = String(url).replace(/^\/+/, '');
       if (!rel.startsWith('uploads/')) return null;
