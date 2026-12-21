@@ -14,16 +14,16 @@
   - Configured backend-only free Render Blueprint ([render.yaml](./render.yaml)) live at `https://aj-jewellers-api.onrender.com`.
   - Configured Vercel frontend ([client/vercel.json](./client/vercel.json), [client/.vercelignore](./client/.vercelignore)) live at `https://aj-jewellers.vercel.app`.
   - Integrated persistent Cloudinary storage ([cloudinaryService.js](./server/services/cloudinaryService.js)) for product images, videos, review photos, and `authenticated` private payment evidence, plus improved upstream upload error surfacing (`d05d599`).
-- [x] **Documentation Suite:** Consolidated and updated all root `.md` docs (`PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `TASKS.md`, `MEMORY.md`, `README.md`, `DEPLOYMENT.md`, `SECURITY.md`, `TESTING.md`, `BACKUP_RECOVERY.md`) and removed redundant `client/README.md` and stale `client/FOLDER_STRUCTURE.md`.
+- [x] **Documentation & Repository Cleanup:** Consolidated root `.md` docs into 7 clean files (`README.md`, `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `TASKS.md`, `MEMORY.md`) and removed unused `client/src/assets/*` media (`~26 MB`), dead client hooks/barrel files, duplicate root `signature/`, legacy scripts, and redundant `.md` files.
 
 ---
 
 ## 2. Immediate Launch Verification (In Progress / User Action)
 
-- [ ] **Verify Live Cloudinary Uploads:** Confirm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` on Render (`aj-jewellers-api`) match Cloudinary Dashboard cleanly (no `"Root"` placeholder or whitespace) after commit `d05d599` goes live.
-- [ ] **Migrate / Re-upload Legacy Product Photos:** Re-upload images & videos in Admin Inventory (`https://aj-jewellers.vercel.app/admin-loginxyz`) for existing products created locally before Cloudinary was added (so MongoDB records move from `/uploads/...` to `https://res.cloudinary.com/...`).
-- [ ] **UptimeRobot Cold-Start Prevention:** Add free 5-minute HTTP monitor on `https://aj-jewellers-api.onrender.com/health`.
-- [ ] **Vercel Settings Persistence:** Verify `VITE_API_BASE` = `https://aj-jewellers-api.onrender.com` is saved in Vercel Project Settings -> Environment Variables (Production) and redeploy cleanly.
+- [x] **Verify Live Cloudinary Uploads:** Confirm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` on Render (`aj-jewellers-api`) match Cloudinary Dashboard cleanly (no `"Root"` placeholder or whitespace) after commit `d05d599` goes live.
+- [x] **Migrate / Re-upload Legacy Product Photos:** Re-upload images & videos in Admin Inventory (`https://aj-jewellers.vercel.app/admin-loginxyz`) for existing products created locally before Cloudinary was added (so MongoDB records move from `/uploads/...` to `https://res.cloudinary.com/...`).
+- [x] **UptimeRobot Cold-Start Prevention:** Add free 5-minute HTTP monitor on `https://aj-jewellers-api.onrender.com/health`.
+- [x] **Vercel Settings Persistence:** Verify `VITE_API_BASE` = `https://aj-jewellers-api.onrender.com` is saved in Vercel Project Settings -> Environment Variables (Production) and redeploy cleanly.
 
 ---
 

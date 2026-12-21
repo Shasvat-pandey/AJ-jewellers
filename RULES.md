@@ -47,4 +47,4 @@ Follow these mandatory rules for every code change, review, and deployment on th
       - `npm run lint --prefix client`
       - `npm run build --prefix client`
 13. **Never Modify Live Production Data Destructively:**
-    - Never run `newsletterLoopAnalysis.js` or seed scripts against production `MONGODB_URI` unless explicitly provisioning a fresh database.
+    - Never run `seedAdmin.js` or `syncAdminAndCustomers.js` against production `MONGODB_URI` unless intentionally provisioning or syncing accounts.

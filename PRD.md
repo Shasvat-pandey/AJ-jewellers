@@ -58,6 +58,6 @@
 
 ## 5. Explicitly Out of Scope
 
-- **Online Payment Gateways (Razorpay / Stripe / Card Processors):** Permanently decommissioned. `/api/payment/*` returns `HTTP 410 Gone`, and `services/razorpay.js` is a retired stub.
+- **Online Payment Gateways (Razorpay / Stripe / Card Processors):** Permanently decommissioned. `/api/payment/*` returns `HTTP 410 Gone`.
 - **Multi-Currency / International Shipping Zones:** Prices, GST (`3%` default), 10-digit mobile numbers, and 6-digit pincodes are scoped to **INR (`₹`) / India**.
 - **Native Mobile Apps / SSR:** Client is a client-rendered React 19 Vite SPA.

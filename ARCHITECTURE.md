@@ -44,7 +44,6 @@ AJ-JEWELLERS-PROJECT/
 │   │   │                            # OrderConfirmedPage, SearchPage, WishlistPage, FavouritesGrid,
 │   │   │                            # Legal/{Contact,Faq,Privacy,Refund,Shipping,Terms},
 │   │   │                            # Account/{AccountPage,LoginPage,SignupPage,AppointmentsPage,modals/,tabs/}
-│   │   ├── hooks/                   # useAdminAuth.ts, useLocalAuth.ts
 │   │   ├── types/                   # index.ts shared TypeScript types
 │   │   └── utils/                   # api.ts, imageUrl.ts, price.ts, wishlist.ts
 │   ├── eslint.config.js             # ESLint flat config
@@ -70,13 +69,11 @@ AJ-JEWELLERS-PROJECT/
 │   │   ├── cloudinaryService.js     # Cloudinary buffer upload, transforms, signed private URLs, destroy
 │   │   ├── imageService.js          # Sharp media processing + Cloudinary/local fallback + cleanup
 │   │   ├── invoiceGenerator.js      # Branded A4 PDF invoice builder via PDFKit
-│   │   ├── newsletterService.js     # Personalized recommendation & HTML email builder
-│   │   └── razorpay.js              # Retired payment gateway stub
-│   ├── test/                        # payment.test.js, authSeparation.test.js, loop analysis scripts
+│   │   └── newsletterService.js     # Personalized recommendation & HTML email builder
+│   ├── test/                        # payment.test.js, authSeparation.test.js
 │   ├── utils/sanitize.js            # escapeRegex, escapeHtml, safeErrorMessage
 │   ├── validators/schema.js         # Strict Zod input validation schemas
 │   ├── seedAdmin.js                 # Env-driven admin creation/update utility
-│   ├── set-logo.js                  # CLI helper for default StoreSettings logo
 │   └── server.js                    # Express initialization, security middleware, routes, graceful shutdown
 ├── render.yaml                      # Render Blueprint (backend-only aj-jewellers-api, plan: free)
 └── *.md                             # Root engineering, product, security & operations docs

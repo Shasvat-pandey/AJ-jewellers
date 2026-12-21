@@ -45,10 +45,6 @@ A production-ready full-stack fine jewellery e-commerce platform built with **Re
 | [RULES.md](./RULES.md) | Engineering, security, auth-separation, and deployment rules |
 | [TASKS.md](./TASKS.md) | Completed milestones, launch verification tasks, and post-launch backlog |
 | [MEMORY.md](./MEMORY.md) | Architecture decisions, deployment gotchas, and environment inventory |
-| [DEPLOYMENT.md](./DEPLOYMENT.md) | Step-by-step Vercel + Render + Cloudinary + MongoDB Atlas setup |
-| [SECURITY.md](./SECURITY.md) | Security controls (`SEC-01`–`SEC-16` + post-audit hardening) |
-| [TESTING.md](./TESTING.md) | Automated unit/DB test suites, build/lint commands, and QA checklist |
-| [BACKUP_RECOVERY.md](./BACKUP_RECOVERY.md) | MongoDB Atlas backups, Cloudinary recovery, and incident response |
 
 ---
 
@@ -76,3 +72,20 @@ npm install
 npm run dev
 ```
 Visit `http://localhost:5174` (Vite proxies `/api` and `/uploads` to `http://localhost:5000`).
+
+---
+
+## Deployment, Testing & Operations Summary
+
+- **Production Topology (`$0/mo`):**
+  - **Backend (`aj-jewellers-api`):** Render Free Web Service via [render.yaml](./render.yaml) (`rootDir: server`, `/health` probe, auto-generated `JWT_SECRET`, ephemeral `/tmp` dirs). Required secrets: `MONGODB_URI`, `CLIENT_URL`, `EMAIL_USER`, `EMAIL_PASS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+  - **Frontend (`aj-jewellers`):** Vercel Static CDN via [client/vercel.json](./client/vercel.json) (`rootDir: client`) with `VITE_API_BASE=https://aj-jewellers-api.onrender.com` (no trailing `/`).
+  - **Keep-Alive:** UptimeRobot 5-minute HTTP ping on `https://aj-jewellers-api.onrender.com/health`.
+- **Verification Commands:**
+  ```powershell
+  npm test --prefix server                  # 13 security & pricing unit tests
+  node server/test/authSeparation.test.js   # Live Atlas Admin/Customer collection & JWT separation check
+  npm run lint --prefix client              # ESLint check
+  npm run build --prefix client             # Production Vite build
+  ```
+- **Security & Recovery:** Zero client-trusted prices/payment statuses, isolated `aj_admin_*` / `aj_jewellers_*` tokens, private payment evidence via Cloudinary `authenticated` storage + `protect, admin` proxy, on-demand PDF invoice regeneration via `invoiceGenerator.js`, and MongoDB Atlas backups (`mongodump` / `mongorestore`). See [RULES.md](./RULES.md) and [MEMORY.md](./MEMORY.md) for full details.
